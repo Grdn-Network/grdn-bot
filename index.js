@@ -130,15 +130,18 @@ client.once('ready', async () => {
                     continue;
                 }
                 const result = await pushSessionConfig(guild, { force: true, reason: 'reconcile' });
-                if (result && !result.pushed) {
-                    // A forced reconcile that did not land means the host is refusing
-                    // or unreachable. Warn the log channel once, then stay quiet until
-                    // it recovers, so a stuck host is one alert and not six an hour.
+                // Only a 4xx is the host answering and refusing: a pin refusal, a bad
+                // bot URL, or an expired Access token, all of which only staff can fix.
+                // Unreachable, 502, 530 and other 5xx mean the host is offline or not
+                // running Connect, which is normal and not worth an alert. Still one
+                // alert per failure streak, cleared when a push lands again.
+                const refused = result && !result.pushed && result.status >= 400 && result.status < 500;
+                if (refused) {
                     if (!configPushFailingGuilds.has(guild.id)) {
                         configPushFailingGuilds.add(guild.id);
                         await postConfigPushAlert(client, guild, result);
                     }
-                } else {
+                } else if (result && result.pushed) {
                     configPushFailingGuilds.delete(guild.id);
                 }
             } catch (err) {
