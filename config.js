@@ -101,5 +101,11 @@ module.exports = {
     // Test mode: render the announcement exactly as it will live, @dv notified and all,
     // but notify nobody. Set OPS_ANNOUNCE_SILENT=true in .env to rehearse, delete to go live.
     OPS_ANNOUNCE_SILENT: process.env.OPS_ANNOUNCE_SILENT === 'true',
+    // #hosting, where the bot asks a host to name a new event's ping role.
+    HOSTING_CHANNEL_ID:      process.env.HOSTING_CHANNEL_ID      || '1482777841497280542',
+    // Only scheduled events whose title starts with one of these (case-insensitive) are
+    // ops events: they get a ping role, the #hosting prompt and the session-event link.
+    // Anything else (command meetings, other servers' events) is ignored entirely.
+    OPS_EVENT_PREFIXES: ['GRDN OPS', 'GRDN SPEC OPS'],
 
 };

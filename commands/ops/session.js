@@ -22,6 +22,7 @@ const { cfAccessHeaders, isTunnelUrl }           = require('../../utils/hostConn
 const { pushSessionConfig, forgetHost }          = require('../../utils/sessionConfig');
 const { openOpsChannels, closeOpsChannels }      = require('../../utils/opsGate');
 const { postOpsAnnouncement }                    = require('../../utils/opsAnnounce');
+const { isOpsEvent }                             = require('../../utils/opsEvent');
 const { sendLog }                                = require('../../logging/logHelper');
 const loggingConfig                              = require('../../config/logging.json');
 const {
@@ -31,6 +32,19 @@ const {
 const { requireCategory } = require('../../utils/commandChannel');
 
 const FETCH_TIMEOUT_MS = 5000;
+
+// Resolve the optional /session start event option to a scheduled ops event (by id or
+// name), or null to let opsAnnounce auto-pick the active or next event.
+async function resolveEventOverride(interaction) {
+    const input = interaction.options.getString('event');
+    if (!input) return null;
+    const q = input.trim().toLowerCase();
+    const events = [...(await interaction.guild.scheduledEvents.fetch()).values()].filter(e => isOpsEvent(e.name));
+    return events.find(e => e.id === input)
+        || events.find(e => e.name.toLowerCase() === q)
+        || events.find(e => e.name.toLowerCase().includes(q))
+        || null;
+}
 
 // handleStart and handleEnd are exported so the dispatch embed buttons
 // (buttons/syncnames.js and buttons/endop.js) can call them directly.
@@ -49,6 +63,11 @@ module.exports = {
                 { name: 'Board — force-refresh the Train Board',       value: 'board' },
                 { name: 'Embed — post or restore the ops embed',       value: 'embed' },
             )
+        )
+        .addStringOption(opt => opt
+            .setName('event')
+            .setDescription('Ops event to announce at start (defaults to the active or next one)')
+            .setRequired(false)
         ),
 
     async execute(interaction) {
@@ -251,7 +270,11 @@ async function handleStart(interaction) {
     } catch (err) {
         console.error('[Session] open ops channels failed:', err.message);
     }
-    postOpsAnnouncement(interaction.guild).catch(err => console.error('[Session] ops announcement failed:', err.message));
+    // Announce the op. opsAnnounce resolves the event (active, else within 2h) for both
+    // the link and the ping; the optional event option overrides which event it uses.
+    const overrideEvent = await resolveEventOverride(interaction);
+    postOpsAnnouncement(interaction.guild, overrideEvent)
+        .catch(err => console.error('[Session] ops announcement failed:', err.message));
 
     // Interchange Mode — SHELVED. We are not running interchange ops for now, and
     // the mod now always reports interchangeMode false.

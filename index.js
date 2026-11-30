@@ -21,7 +21,8 @@ const client = new Client({
         GatewayIntentBits.MessageContent,
         GatewayIntentBits.GuildMessageReactions,
         GatewayIntentBits.GuildPresences,
-        GatewayIntentBits.GuildVoiceStates
+        GatewayIntentBits.GuildVoiceStates,
+        GatewayIntentBits.GuildScheduledEvents
     ]
 });
 
@@ -53,6 +54,7 @@ loadLogging(client);
 require('./utils/crewVCManager')(client);
 require('./events/opsVoiceTracker')(client);
 require('./events/scamScanner')(client);
+require('./events/eventRoleSync')(client);
 
 // How often to poll GRDNConnect for live loco data (ms)
 const TRAIN_BOARD_POLL_MS = 30_000;
