@@ -1,16 +1,22 @@
 // utils/opsGate.js
 // Opens and closes the ops channels with the session. /session start opens them,
-// end (and the stale auto-close) closes them, and startup re-applies the right state
+// end and the stale auto-close close them, and startup re-applies the right state
 // from whether a session is active, so a crash cannot leave them open.
 //
-// Scope: the #ops-chat text channel and every voice channel under the ops category.
-// Crew VCs exist only during an open op and /crewvc refuses while closed, so there
-// are none to gate when closed; only the persistent channels are touched.
+// Scope: #ops-chat plus the voice channels under the ops category. Crew VCs exist
+// only during an open op and /crewvc refuses while closed, so there are none to gate
+// when closed; only the persistent channels are touched.
 //
-// Target role is @everyone. Admin, DVMP Command and Host get an explicit allow so
-// they always keep access (a role overwrite beats the @everyone deny). OPS_CLOSED_MODE
-// picks the closed state: 'lock' leaves the channels visible but no send / no connect,
-// 'hide' also denies view.
+// Closing snapshots each channel's current overwrites to the DB, then denies the
+// gated permissions on @everyone and on any non-staff role that currently allows
+// them, and grants them to Admin, DVMP Command, Host and the bot. A role overwrite
+// that allows a permission beats an @everyone deny, so the allowers have to be denied
+// too. Opening restores the snapshot exactly, so the channels' own permission setup
+// is never guessed at. The snapshot's presence is the "closed" flag, which makes
+// close and open idempotent across restarts.
+//
+// Editing channel overwrites needs Manage Roles (the "Manage Permissions" right),
+// not just Manage Channels.
 
 const { ChannelType } = require('discord.js');
 const storage = require('../database/storage');
@@ -21,11 +27,13 @@ const {
 
 const STAFF_ROLES = [ADMIN_ROLE, DVMP_COMMAND_ROLE, HOST_ROLE];
 
-// The permission keys gated on each channel type.
-function gatedKeys(channel) {
-    return channel.type === ChannelType.GuildVoice
+// Permission keys gated per channel type. 'hide' also pulls view.
+function gatedKeys(channel, hide) {
+    const keys = channel.type === ChannelType.GuildVoice
         ? ['Connect', 'SendMessages']
         : ['SendMessages', 'SendMessagesInThreads', 'CreatePublicThreads', 'CreatePrivateThreads'];
+    if (hide) keys.push('ViewChannel');
+    return keys;
 }
 
 // #ops-chat plus the voice channels under the ops category.
@@ -39,41 +47,83 @@ function opsChannels(guild) {
     return out;
 }
 
-async function setGate(guild, closed) {
+function snapshotChannel(channel) {
+    return [...channel.permissionOverwrites.cache.values()].map(o => ({
+        id: o.id,
+        type: o.type,
+        allow: o.allow.bitfield.toString(),
+        deny: o.deny.bitfield.toString(),
+    }));
+}
+
+function mapKeys(keys, val) {
+    const o = {};
+    for (const k of keys) o[k] = val;
+    return o;
+}
+
+// Close the ops channels. No-op if already closed (a snapshot exists).
+async function closeOpsChannels(guild) {
+    if (storage.getOpsGateSnapshot(guild.id)) return;
     const hide = OPS_CLOSED_MODE === 'hide';
-    for (const ch of opsChannels(guild)) {
-        const keys = gatedKeys(ch);
+    const botId = guild.client.user?.id;
+    const channels = opsChannels(guild);
+
+    // Snapshot and persist before mutating, so a crash mid-close can still be undone.
+    const snapshot = {};
+    for (const ch of channels) snapshot[ch.id] = snapshotChannel(ch);
+    storage.setOpsGateSnapshot(guild.id, snapshot);
+
+    for (const ch of channels) {
+        const keys = gatedKeys(ch, hide);
         try {
-            if (closed) {
-                const everyone = {};
-                for (const k of keys) everyone[k] = false;
-                if (hide) everyone.ViewChannel = false;
-                await ch.permissionOverwrites.edit(guild.id, everyone);
-                for (const role of STAFF_ROLES) {
-                    const allow = { ViewChannel: true };
-                    for (const k of keys) allow[k] = true;
-                    await ch.permissionOverwrites.edit(role, allow).catch(() => {});
-                }
-            } else {
-                const clear = { ViewChannel: null };
-                for (const k of keys) clear[k] = null;
-                await ch.permissionOverwrites.edit(guild.id, clear);
-                for (const role of STAFF_ROLES) {
-                    await ch.permissionOverwrites.edit(role, clear).catch(() => {});
-                }
+            // Roles that already allow a gated permission would beat the @everyone
+            // deny, so collect them first (editing mutates the cache) and deny there too.
+            const allowers = [...ch.permissionOverwrites.cache.values()]
+                .filter(o => o.type === 0
+                    && o.id !== guild.id
+                    && o.id !== botId
+                    && !STAFF_ROLES.includes(o.id)
+                    && keys.some(k => o.allow.has(k)))
+                .map(o => o.id);
+
+            await ch.permissionOverwrites.edit(guild.id, mapKeys(keys, false));
+            for (const id of allowers) {
+                await ch.permissionOverwrites.edit(id, mapKeys(keys, false)).catch(() => {});
+            }
+            for (const id of [...STAFF_ROLES, botId].filter(Boolean)) {
+                await ch.permissionOverwrites.edit(id, mapKeys(keys, true)).catch(() => {});
             }
         } catch (err) {
-            console.error('[opsGate]', closed ? 'close' : 'open', ch.id, err.message);
+            console.error('[opsGate] close', ch.id, err.message);
         }
     }
 }
 
-async function openOpsChannels(guild)  { return setGate(guild, false); }
-async function closeOpsChannels(guild) { return setGate(guild, true); }
+// Open the ops channels by restoring the snapshot exactly. No-op if not closed.
+async function openOpsChannels(guild) {
+    const snapshot = storage.getOpsGateSnapshot(guild.id);
+    if (!snapshot) return;
+    for (const [channelId, overwrites] of Object.entries(snapshot)) {
+        const ch = guild.channels.cache.get(channelId);
+        if (!ch) continue;
+        try {
+            await ch.permissionOverwrites.set(overwrites.map(o => ({
+                id: o.id,
+                type: o.type,
+                allow: BigInt(o.allow),
+                deny: BigInt(o.deny),
+            })));
+        } catch (err) {
+            console.error('[opsGate] open', channelId, err.message);
+        }
+    }
+    storage.clearOpsGateSnapshot(guild.id);
+}
 
 // Re-apply the correct state from whether a session is active. Used on startup.
 async function reapplyOpsGate(guild) {
-    return setGate(guild, !storage.getActiveSession(guild.id));
+    return storage.getActiveSession(guild.id) ? openOpsChannels(guild) : closeOpsChannels(guild);
 }
 
 module.exports = { openOpsChannels, closeOpsChannels, reapplyOpsGate };

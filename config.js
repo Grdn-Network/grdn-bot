@@ -93,9 +93,13 @@ module.exports = {
     // OPS_CATEGORY_ID) open on /session start and close when the op ends.
     // 'lock' keeps them visible but no send / no connect; 'hide' also denies view.
     OPS_CLOSED_MODE: 'lock',
-    // #dvmp-announcements, where the start-of-op announcement posts. Empty disables it.
-    OPS_ANNOUNCE_CHANNEL_ID: '',
-    // @dv notified, pinged by that announcement. Empty posts with no ping.
-    DV_NOTIFIED_ROLE_ID: '',
+    // Start-of-op announcement ids. Each has an env override so the owner can point it
+    // at a test channel/role in .env, then delete the line to go live.
+    OPS_ANNOUNCE_CHANNEL_ID: process.env.OPS_ANNOUNCE_CHANNEL_ID || '1474625152594612376', // #dvmp-announcements
+    DV_NOTIFIED_ROLE_ID:     process.env.DV_NOTIFIED_ROLE_ID     || '1476416405715816489', // @dv notified (default ops)
+    DV_SPECOPS_ROLE_ID:      process.env.DV_SPECOPS_ROLE_ID      || '1573060727969947800', // @DV SpecOps, for GRDN SPEC OPS events
+    // When set, every announcement ping is swapped for this one role, so the owner can
+    // rehearse against a throwaway @test role before pinging real people.
+    OPS_TEST_PING_ROLE_ID:   process.env.OPS_TEST_PING_ROLE_ID   || '',
 
 };
