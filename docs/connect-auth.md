@@ -2,13 +2,13 @@
 
 Traffic goes both ways. The host's game calls the bot for radio switches, crew updates and stats. The bot calls the host's game for session config, jobs, locos and server info.
 
-## Game to bot: session tokens
+## Game to bot: session token
 
 Every request from the game carries an `x-secret` header.
 
-When a host clicks Start Op, the bot mints two random tokens for that op and sends them to the host's game with `POST /session-config`: a **host token** that opens every endpoint and stays on the host, and a **client token** scoped to a small route allowlist. Clients hold no bot credential of their own. Player actions relay through the host over the Multiplayer connection, and the host calls the bot with its host token. Nobody types a secret into UMM settings.
+When a host clicks Start Op, the bot mints a random **host token** for that op and sends it to the host's game with `POST /session-config`. It opens every endpoint and stays on the host. Clients hold no bot credential of their own: player actions relay through the host over the Multiplayer connection, and the host calls the bot with its host token. Nobody types a secret into UMM settings.
 
-The tokens die when the op ends. The bot pushes `/session-config` whenever the relevant state changes (session start, crew voice channels) and on a periodic reconcile about every 10 minutes, so a host that restarted mid-op and lost its tokens gets a fresh pair without anyone noticing.
+The token dies when the op ends. The bot pushes `/session-config` whenever the relevant state changes (session start, crew voice channels) and on a periodic reconcile about every 10 minutes, so a host that restarted mid-op and lost its token gets a fresh one without anyone noticing.
 
 ## HTTP_SECRET
 
