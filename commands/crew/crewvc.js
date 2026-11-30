@@ -6,7 +6,8 @@
 
 const { SlashCommandBuilder, ChannelType } = require('discord.js');
 const storage = require('../../database/storage');
-const { CREW_VC_CATEGORY_ID } = require('../../config');
+const { CREW_VC_CATEGORY_ID, ADMIN_ROLE, DVMP_COMMAND_ROLE } = require('../../config');
+const { hasAnyRole } = require('../../utils/permissions');
 
 const MAX_CREW_VCS = 10;
 
@@ -16,6 +17,16 @@ module.exports = {
         .setDescription('Create a crew VC, or refresh its name if you\'re already in one.'),
 
     async execute(interaction) {
+        // No crew VCs while the op is closed, so nobody spins up their own chat.
+        // Admin and DVMP Command can still make one (setup, testing).
+        if (!storage.getActiveSession(interaction.guild.id)
+            && !hasAnyRole(interaction.member, [ADMIN_ROLE, DVMP_COMMAND_ROLE])) {
+            return interaction.reply({
+                content: '❌ Crew channels can only be created during an active op.',
+                flags: 64,
+            });
+        }
+
         const member       = interaction.member;
         const voiceChannel = member.voice.channel;
 

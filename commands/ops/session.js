@@ -20,6 +20,8 @@ const { deleteAllCrewVCs }                       = require('../../utils/crewVCMa
 const sessionAuth                                = require('../../utils/sessionAuth');
 const { cfAccessHeaders, isTunnelUrl }           = require('../../utils/hostConnect');
 const { pushSessionConfig, forgetHost }          = require('../../utils/sessionConfig');
+const { openOpsChannels, closeOpsChannels }      = require('../../utils/opsGate');
+const { postOpsAnnouncement }                    = require('../../utils/opsAnnounce');
 const { sendLog }                                = require('../../logging/logHelper');
 const loggingConfig                              = require('../../config/logging.json');
 const {
@@ -242,6 +244,15 @@ async function handleStart(interaction) {
         syncEmbedFromMod(interaction.guild),
     ]);
 
+    // Open the ops channels for the session and announce it. Await the open so the
+    // channels are usable by the time the reply lands; the announcement is best effort.
+    try {
+        await openOpsChannels(interaction.guild);
+    } catch (err) {
+        console.error('[Session] open ops channels failed:', err.message);
+    }
+    postOpsAnnouncement(interaction.guild).catch(err => console.error('[Session] ops announcement failed:', err.message));
+
     // Interchange Mode — SHELVED. We are not running interchange ops for now, and
     // the mod now always reports interchangeMode false.
     //
@@ -387,6 +398,13 @@ async function handleEnd(interaction) {
 
     storage.clearAllAssignments(guild.id);
     await deleteAllCrewVCs(guild.client, guild.id);
+
+    // Close the ops channels now the op is over.
+    try {
+        await closeOpsChannels(guild);
+    } catch (err) {
+        console.error('[session end] close ops channels failed:', err.message);
+    }
 
     // Mark op inactive + refresh dispatch embed.
     // The Remote Dispatch password is not hidden when ops are inactive (unlike the

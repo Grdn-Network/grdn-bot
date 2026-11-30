@@ -18,6 +18,7 @@ const { DISPATCH_CHANNEL_ID } = require('../config');
 const { buildDispatchEmbed } = require('./dispatchEmbed');
 const { sendLog } = require('../logging/logHelper');
 const loggingConfig = require('../config/logging.json');
+const { closeOpsChannels } = require('./opsGate');
 
 // No real op runs this long, so anything older is a forgotten End Op.
 const MAX_SESSION_MS = 18 * 60 * 60 * 1000;
@@ -41,6 +42,12 @@ async function sweepStaleSessions(client) {
             console.warn(`[StaleSweep] Auto-closed session ${session.id} (${session.session_type}) after ${hours}h`);
 
             await refreshDispatchEmbed(client, session.guild_id);
+
+            const guild = client.guilds.cache.get(session.guild_id);
+            if (guild) {
+                try { await closeOpsChannels(guild); }
+                catch (err) { console.error('[StaleSweep] close ops channels failed:', err.message); }
+            }
 
             const embed = new EmbedBuilder()
                 .setTitle('🟠 Stale Ops Session Auto-Closed')

@@ -171,6 +171,16 @@ if (dupSteamLinks.length) {
     db.prepare(`CREATE UNIQUE INDEX IF NOT EXISTS idx_steam_links_discord ON steam_links (discord_id)`).run();
 }
 
+// Ops channel gate: the pre-close permission snapshot per guild, so opening the ops
+// channels restores them exactly. A row here means the channels are currently closed.
+db.prepare(`
+    CREATE TABLE IF NOT EXISTS ops_gate_snapshot (
+        guild_id   TEXT PRIMARY KEY,
+        data       TEXT NOT NULL,
+        created_at INTEGER NOT NULL
+    )
+`).run();
+
 // Assignments table (train → assignment info)
 db.prepare(`
     CREATE TABLE IF NOT EXISTS assignments (
@@ -397,6 +407,27 @@ function unlinkSteamByDiscord(discordId) {
     if (!row) return null;
     db.prepare(`DELETE FROM steam_links WHERE discord_id = ?`).run(discordId);
     return { steamId: row.steam_id };
+}
+
+// ===============================
+// OPS CHANNEL GATE SNAPSHOT
+// ===============================
+
+function getOpsGateSnapshot(guildId) {
+    const row = db.prepare(`SELECT data FROM ops_gate_snapshot WHERE guild_id = ?`).get(guildId);
+    return row ? JSON.parse(row.data) : null;
+}
+
+function setOpsGateSnapshot(guildId, data) {
+    db.prepare(`
+        INSERT INTO ops_gate_snapshot (guild_id, data, created_at)
+        VALUES (?, ?, ?)
+        ON CONFLICT(guild_id) DO UPDATE SET data = excluded.data, created_at = excluded.created_at
+    `).run(guildId, JSON.stringify(data), Date.now());
+}
+
+function clearOpsGateSnapshot(guildId) {
+    db.prepare(`DELETE FROM ops_gate_snapshot WHERE guild_id = ?`).run(guildId);
 }
 
 // ===============================
@@ -876,6 +907,9 @@ function getAllLifetimeStats() {
 // ===============================
 
 module.exports = {
+    getOpsGateSnapshot,
+    setOpsGateSnapshot,
+    clearOpsGateSnapshot,
     getSteamLink,
     getSteamLinkByDiscord,
     setSteamLink,
