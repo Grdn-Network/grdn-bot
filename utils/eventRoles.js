@@ -1,0 +1,111 @@
+// utils/eventRoles.js
+// Core logic for event-bound ping roles. A scheduled event can be bound to a Discord
+// role that /session start pings and the event's Interested subscribers carry.
+// Binding is per event id; several events can share a role (a recurring event, or
+// same-title one-offs), and a role is reused by name.
+//
+// A title ending in [CODE] or (CODE) (2-6 of A-Z0-9) auto-binds to a role named CODE.
+// A title without one gets the #hosting prompt; the code given there also appends
+// " [CODE]" to the title so future occurrences auto-bind.
+
+const { EmbedBuilder } = require('discord.js');
+const storage = require('../database/storage');
+const { sendLog } = require('../logging/logHelper');
+const loggingConfig = require('../config/logging.json');
+
+const CODE_IN_TITLE = /[[(]([A-Za-z0-9]{2,6})[)\]]\s*$/;
+const CODE_VALID = /^[A-Z0-9]{2,6}$/;
+const BACKFILL_THROTTLE_MS = 250;
+const EVENT_NAME_MAX = 100;
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+// Trailing [CODE] or (CODE) in a title, uppercased, or null.
+function parseTitleCode(name) {
+    const m = (name || '').match(CODE_IN_TITLE);
+    return m ? m[1].toUpperCase() : null;
+}
+
+function isValidCode(code) {
+    return CODE_VALID.test(code || '');
+}
+
+// The role for a code: reuse a bound role of that name (case-insensitive) if it still
+// exists, otherwise create a mentionable one.
+async function resolveOrCreateRole(guild, code) {
+    const existing = storage.getEventRoleByName(code);
+    if (existing) {
+        const role = guild.roles.cache.get(existing.roleId);
+        if (role) return role;
+    }
+    return guild.roles.create({ name: code, mentionable: true, reason: `Event ping role ${code}` });
+}
+
+// Add the role to the event's Interested subscribers. Throttled so a 50-plus backfill
+// does not hammer the API; returns { added, failed }.
+async function backfillRole(guild, event, role) {
+    let added = 0, failed = 0;
+    let subs;
+    try {
+        subs = await event.fetchSubscribers({ limit: 100, withMember: true });
+    } catch (err) {
+        console.error('[eventRoles] fetchSubscribers', event.id, err.message);
+        return { added, failed };
+    }
+    for (const sub of subs.values()) {
+        const member = sub.member ?? await guild.members.fetch(sub.user.id).catch(() => null);
+        if (!member) { failed++; continue; }
+        try { await member.roles.add(role, 'Event ping role backfill'); added++; }
+        catch { failed++; }
+        await sleep(BACKFILL_THROTTLE_MS);
+    }
+    console.log(`[eventRoles] backfill ${role.name}: added ${added}, failed ${failed}`);
+    return { added, failed };
+}
+
+async function addMemberRole(guild, userId, roleId) {
+    const member = await guild.members.fetch(userId).catch(() => null);
+    if (member) await member.roles.add(roleId, 'Event ping role')
+        .catch(err => console.error('[eventRoles] add', userId, err.message));
+}
+
+async function removeMemberRole(guild, userId, roleId) {
+    const member = await guild.members.fetch(userId).catch(() => null);
+    if (member) await member.roles.remove(roleId, 'Event ping role')
+        .catch(err => console.error('[eventRoles] remove', userId, err.message));
+}
+
+// Append " [CODE]" to an event's title unless it already ends with a code or would
+// exceed Discord's 100-character limit. Returns what happened.
+async function renameEventWithCode(event, code) {
+    if (parseTitleCode(event.name)) return { renamed: false, reason: 'already coded' };
+    const newName = `${event.name} [${code}]`;
+    if (newName.length > EVENT_NAME_MAX) return { renamed: false, reason: 'name too long' };
+    const oldName = event.name;
+    try {
+        await event.edit({ name: newName });
+        return { renamed: true, oldName, newName };
+    } catch (err) {
+        console.error('[eventRoles] rename', event.id, err.message);
+        return { renamed: false, reason: 'edit failed' };
+    }
+}
+
+// Audit the title rename: old name, new name, who set the code.
+function logRename(client, actor, oldName, newName) {
+    const embed = new EmbedBuilder()
+        .setTitle('Event code set')
+        .setColor(0x5865F2)
+        .addFields(
+            { name: 'From', value: String(oldName).slice(0, 1024) },
+            { name: 'To',   value: String(newName).slice(0, 1024) },
+            { name: 'By',   value: `<@${actor.id}> (${actor.tag})` },
+        )
+        .setTimestamp();
+    sendLog(client, loggingConfig.logChannel, embed);
+}
+
+module.exports = {
+    parseTitleCode, isValidCode, resolveOrCreateRole, backfillRole,
+    addMemberRole, removeMemberRole, renameEventWithCode, logRename,
+};

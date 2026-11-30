@@ -22,6 +22,7 @@ const { cfAccessHeaders, isTunnelUrl }           = require('../../utils/hostConn
 const { pushSessionConfig, forgetHost }          = require('../../utils/sessionConfig');
 const { openOpsChannels, closeOpsChannels }      = require('../../utils/opsGate');
 const { postOpsAnnouncement }                    = require('../../utils/opsAnnounce');
+const { findSessionEvent }                       = require('../../utils/opsEvent');
 const { sendLog }                                = require('../../logging/logHelper');
 const loggingConfig                              = require('../../config/logging.json');
 const {
@@ -251,7 +252,13 @@ async function handleStart(interaction) {
     } catch (err) {
         console.error('[Session] open ops channels failed:', err.message);
     }
-    postOpsAnnouncement(interaction.guild).catch(err => console.error('[Session] ops announcement failed:', err.message));
+    // Ping the bound role of the event this op is for (active, else within 2h), on top
+    // of the base family ping. opsAnnounce resolves the event again for the link; a later
+    // tidy folds both onto the shared helper once the announcement follow-up lands.
+    const sessionEvent = await findSessionEvent(interaction.guild);
+    const eventRoleId = sessionEvent ? storage.getEventRole(sessionEvent.id)?.roleId : null;
+    postOpsAnnouncement(interaction.guild, eventRoleId ? [eventRoleId] : [])
+        .catch(err => console.error('[Session] ops announcement failed:', err.message));
 
     // Interchange Mode — SHELVED. We are not running interchange ops for now, and
     // the mod now always reports interchangeMode false.

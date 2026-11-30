@@ -101,5 +101,7 @@ module.exports = {
     // When set, every announcement ping is swapped for this one role, so the owner can
     // rehearse against a throwaway @test role before pinging real people.
     OPS_TEST_PING_ROLE_ID:   process.env.OPS_TEST_PING_ROLE_ID   || '',
+    // #hosting, where the bot asks a host to name a new event's ping role.
+    HOSTING_CHANNEL_ID:      process.env.HOSTING_CHANNEL_ID      || '1482777841497280542',
 
 };

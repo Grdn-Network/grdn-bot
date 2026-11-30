@@ -1,0 +1,96 @@
+// events/eventRoleSync.js
+// Keeps event ping roles in sync with scheduled events: auto-binds a coded event or
+// prompts #hosting for a tokenless one, backfills Interested subscribers on first bind,
+// and adds or removes the role live as people subscribe or unsubscribe. On startup it
+// binds any coded events it has not seen and prompts once per tokenless unbound title.
+
+const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
+const storage = require('../database/storage');
+const { HOSTING_CHANNEL_ID } = require('../config');
+const {
+    parseTitleCode, resolveOrCreateRole, backfillRole, addMemberRole, removeMemberRole,
+} = require('../utils/eventRoles');
+
+async function autoBind(guild, event, code) {
+    const role = await resolveOrCreateRole(guild, code);
+    storage.bindEventRole(event.id, role.id, role.name);
+    await backfillRole(guild, event, role);
+    return role;
+}
+
+async function postPrompt(guild, event) {
+    const channel = guild.channels.cache.get(HOSTING_CHANNEL_ID);
+    if (!channel) return;
+    const creator = event.creatorId ? `<@${event.creatorId}>` : 'A host';
+    const embed = new EmbedBuilder()
+        .setTitle('Set up a ping role for this event')
+        .setColor(0x5865F2)
+        .setDescription(
+            `${creator} just created **${event.name}**.\n` +
+            'Give it a short code (2 to 6 letters or numbers) and the bot will make a ping role, ' +
+            'add everyone Interested, and tag it when an op for this event starts.'
+        )
+        .setTimestamp();
+    const row = new ActionRowBuilder().addComponents(
+        new ButtonBuilder()
+            .setCustomId(`eventrole:setup:${event.id}`)
+            .setLabel('Set up ping role')
+            .setStyle(ButtonStyle.Primary)
+    );
+    await channel.send({
+        content: creator,
+        embeds: [embed],
+        components: [row],
+        allowedMentions: { users: event.creatorId ? [event.creatorId] : [] },
+    }).catch(err => console.error('[eventRoleSync] prompt', event.id, err.message));
+}
+
+async function onEventCreate(event) {
+    const guild = event.guild;
+    if (!guild) return;
+    const code = parseTitleCode(event.name);
+    if (code) {
+        await autoBind(guild, event, code).catch(err => console.error('[eventRoleSync] autoBind', event.id, err.message));
+        return;
+    }
+    if (!storage.getEventRole(event.id)) await postPrompt(guild, event);
+}
+
+module.exports = (client) => {
+    client.on('guildScheduledEventCreate', event =>
+        onEventCreate(event).catch(err => console.error('[eventRoleSync] create', err.message)));
+
+    client.on('guildScheduledEventUserAdd', (event, user) => {
+        const binding = storage.getEventRole(event.id);
+        if (binding && event.guild) addMemberRole(event.guild, user.id, binding.roleId);
+    });
+
+    client.on('guildScheduledEventUserRemove', (event, user) => {
+        const binding = storage.getEventRole(event.id);
+        if (binding && event.guild) removeMemberRole(event.guild, user.id, binding.roleId);
+    });
+
+    // Startup: bind coded events not yet seen, and prompt once per tokenless unbound title.
+    client.once('ready', async () => {
+        for (const [, guild] of client.guilds.cache) {
+            try {
+                const events = [...(await guild.scheduledEvents.fetch()).values()];
+                const prompted = new Set();
+                for (const event of events) {
+                    const code = parseTitleCode(event.name);
+                    if (code) {
+                        if (!storage.getEventRole(event.id)) await autoBind(guild, event, code);
+                        continue;
+                    }
+                    if (storage.getEventRole(event.id)) continue;                                   // already bound
+                    if (prompted.has(event.name)) continue;                                         // one prompt per title
+                    if (events.some(e => e.name === event.name && storage.getEventRole(e.id))) continue; // title already handled
+                    prompted.add(event.name);
+                    await postPrompt(guild, event);
+                }
+            } catch (err) {
+                console.error('[eventRoleSync] startup', guild.id, err.message);
+            }
+        }
+    });
+};

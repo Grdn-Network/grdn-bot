@@ -181,6 +181,17 @@ db.prepare(`
     )
 `).run();
 
+// Event ping roles: maps a scheduled-event id to the role pinged for that event.
+// Several events (a recurring one, or same-title one-offs) can map to one role.
+db.prepare(`
+    CREATE TABLE IF NOT EXISTS event_roles (
+        event_id   TEXT PRIMARY KEY,
+        role_id    TEXT NOT NULL,
+        role_name  TEXT NOT NULL,
+        created_at INTEGER NOT NULL
+    )
+`).run();
+
 // Assignments table (train → assignment info)
 db.prepare(`
     CREATE TABLE IF NOT EXISTS assignments (
@@ -428,6 +439,36 @@ function setOpsGateSnapshot(guildId, data) {
 
 function clearOpsGateSnapshot(guildId) {
     db.prepare(`DELETE FROM ops_gate_snapshot WHERE guild_id = ?`).run(guildId);
+}
+
+// ===============================
+// EVENT PING ROLES
+// ===============================
+
+function getEventRole(eventId) {
+    const row = db.prepare(`SELECT role_id, role_name FROM event_roles WHERE event_id = ?`).get(eventId);
+    return row ? { roleId: row.role_id, roleName: row.role_name } : null;
+}
+
+// First binding whose role name matches (case-insensitive), so a name can be reused.
+function getEventRoleByName(name) {
+    const row = db.prepare(`SELECT role_id, role_name FROM event_roles WHERE role_name = ? COLLATE NOCASE LIMIT 1`).get(name);
+    return row ? { roleId: row.role_id, roleName: row.role_name } : null;
+}
+
+function bindEventRole(eventId, roleId, roleName) {
+    db.prepare(`
+        INSERT INTO event_roles (event_id, role_id, role_name, created_at)
+        VALUES (?, ?, ?, ?)
+        ON CONFLICT(event_id) DO UPDATE SET
+            role_id    = excluded.role_id,
+            role_name  = excluded.role_name,
+            created_at = excluded.created_at
+    `).run(eventId, roleId, roleName, Date.now());
+}
+
+function allEventRoleBindings() {
+    return db.prepare(`SELECT event_id, role_id, role_name FROM event_roles`).all();
 }
 
 // ===============================
@@ -910,6 +951,10 @@ module.exports = {
     getOpsGateSnapshot,
     setOpsGateSnapshot,
     clearOpsGateSnapshot,
+    getEventRole,
+    getEventRoleByName,
+    bindEventRole,
+    allEventRoleBindings,
     getSteamLink,
     getSteamLinkByDiscord,
     setSteamLink,
