@@ -97,14 +97,16 @@ function applyScan(mods) {
     });
     write();
 
-    // If Auto Sync happens to be the active preset, mirror into the live list
-    // so the ops embed reflects the scan immediately.
+    // If Auto Sync happens to be the active preset, mirror into the live list so
+    // the ops embed reflects the scan. mirrored tells the caller to re-render it.
+    let mirrored = false;
     if (db.prepare(`SELECT active FROM presets WHERE id = ?`).get(preset.id)?.active) {
         loadPresetIntoMods(preset.id);
+        mirrored = true;
     }
 
     const counts = rows.reduce((a, r) => { a[r.category] = (a[r.category] || 0) + 1; return a; }, {});
-    return { preset: preset.name, total: rows.length, counts, skipped };
+    return { preset: preset.name, total: rows.length, counts, skipped, mirrored };
 }
 
 module.exports = { applyScan, normalizeModUrl, ensureSyncPreset };
