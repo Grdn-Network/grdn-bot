@@ -272,7 +272,14 @@ async function handleStart(interaction) {
     }
     // Announce the op. opsAnnounce resolves the event (active, else within 2h) for both
     // the link and the ping; the optional event option overrides which event it uses.
+    const eventInput = interaction.options.getString('event');
     const overrideEvent = await resolveEventOverride(interaction);
+    if (eventInput && !overrideEvent) {
+        interaction.followUp({
+            content: `ℹ️ No ops event matched "${eventInput}", so I announced the active or next one.`,
+            flags: 64,
+        }).catch(() => {});
+    }
     postOpsAnnouncement(interaction.guild, overrideEvent)
         .catch(err => console.error('[Session] ops announcement failed:', err.message));
 

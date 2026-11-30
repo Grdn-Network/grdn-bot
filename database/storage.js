@@ -192,6 +192,15 @@ db.prepare(`
     )
 `).run();
 
+// Titles already asked about in #hosting but not yet answered, so a restart does not
+// re-prompt an ignored event. Cleared when the title is answered.
+db.prepare(`
+    CREATE TABLE IF NOT EXISTS event_prompts (
+        title      TEXT PRIMARY KEY,
+        created_at INTEGER NOT NULL
+    )
+`).run();
+
 // Assignments table (train → assignment info)
 db.prepare(`
     CREATE TABLE IF NOT EXISTS assignments (
@@ -469,6 +478,18 @@ function bindEventRole(eventId, roleId, roleName) {
 
 function allEventRoleBindings() {
     return db.prepare(`SELECT event_id, role_id, role_name FROM event_roles`).all();
+}
+
+function isTitlePrompted(title) {
+    return !!db.prepare(`SELECT 1 FROM event_prompts WHERE title = ?`).get(title);
+}
+
+function markTitlePrompted(title) {
+    db.prepare(`INSERT OR IGNORE INTO event_prompts (title, created_at) VALUES (?, ?)`).run(title, Date.now());
+}
+
+function clearTitlePrompted(title) {
+    db.prepare(`DELETE FROM event_prompts WHERE title = ?`).run(title);
 }
 
 // ===============================
@@ -955,6 +976,9 @@ module.exports = {
     getEventRoleByName,
     bindEventRole,
     allEventRoleBindings,
+    isTitlePrompted,
+    markTitlePrompted,
+    clearTitlePrompted,
     getSteamLink,
     getSteamLinkByDiscord,
     setSteamLink,

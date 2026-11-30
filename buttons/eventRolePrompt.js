@@ -47,6 +47,7 @@ module.exports = {
         const title = target?.name ?? null;
         const events = title ? all.filter(e => e.name === title) : (target ? [target] : []);
         for (const ev of events) storage.bindEventRole(ev.id, null, null);
+        if (title) storage.clearTitlePrompted(title);
         await interaction.update({ components: [] }).catch(() => {});
         return interaction.followUp({
             content: `✅ No ping role for **${title ?? 'this event'}**. I won't ask again.`,

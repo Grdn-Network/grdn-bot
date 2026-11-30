@@ -38,6 +38,9 @@ async function resolveOrCreateRole(guild, code) {
         const role = guild.roles.cache.get(existing.roleId);
         if (role) return role;
     }
+    // No event-bound role of this name. If a guild role already has it (ADMIN, HOST, any
+    // real role), refuse rather than hijack or duplicate it: the caller picks another code.
+    if (guild.roles.cache.find(r => r.name.toLowerCase() === code.toLowerCase())) return null;
     return guild.roles.create({ name: code, mentionable: true, reason: `Event ping role ${code}` });
 }
 
