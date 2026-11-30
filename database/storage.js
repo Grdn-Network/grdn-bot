@@ -387,6 +387,18 @@ function setSteamLink(steamId, discordId) {
     `).run(String(steamId), discordId, Date.now());
 }
 
+/**
+ * Removes a Discord user's Steam link. Returns the removed { steamId }, or null if
+ * they had none. Deleting the row frees both the Steam ID and the Discord ID, so
+ * the normal in-game prompt can link either again.
+ */
+function unlinkSteamByDiscord(discordId) {
+    const row = db.prepare(`SELECT steam_id FROM steam_links WHERE discord_id = ?`).get(discordId);
+    if (!row) return null;
+    db.prepare(`DELETE FROM steam_links WHERE discord_id = ?`).run(discordId);
+    return { steamId: row.steam_id };
+}
+
 // ===============================
 // ASSIGNMENT DELETE
 // ===============================
@@ -867,6 +879,7 @@ module.exports = {
     getSteamLink,
     getSteamLinkByDiscord,
     setSteamLink,
+    unlinkSteamByDiscord,
     getAllCrew,
     getCrewByUserId,
     getCrewRaw,
