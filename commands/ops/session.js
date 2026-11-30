@@ -18,7 +18,7 @@ const { updateTrainBoard }                       = require('../../utils/trainBoa
 const { buildDispatchEmbed, buildDispatchComponents, deriveDvConnectUrl } = require('../../utils/dispatchEmbed');
 const { deleteAllCrewVCs }                       = require('../../utils/crewVCManager');
 const sessionAuth                                = require('../../utils/sessionAuth');
-const { cfAccessHeaders }                        = require('../../utils/hostConnect');
+const { cfAccessHeaders, isTunnelUrl }           = require('../../utils/hostConnect');
 const { pushSessionConfig, forgetHost }          = require('../../utils/sessionConfig');
 const { sendLog }                                = require('../../logging/logHelper');
 const loggingConfig                              = require('../../config/logging.json');
@@ -213,6 +213,18 @@ async function handleStart(interaction) {
     const connectUrl = deriveDvConnectUrl(rdLink);
     console.log(`[Session] ${interaction.user.tag} → tunnel "${tunnelName}" → ${connectUrl}`);
 
+    // Save the clicker's connect URL before the push, so pushSessionConfig targets
+    // THIS host. pushSessionConfig reads the host URL from dv_settings at its first
+    // line, and that value used to be written only by syncEmbedFromMod, which runs
+    // concurrently in the Promise.all below. So the push raced ahead and sent this
+    // session's freshly minted token to whatever host was saved last. setDvUrl
+    // refuses a non-tunnel URL and keeps the old one, so only save and push when the
+    // derived URL is a valid tunnel: if it is not, skip the push rather than hand the
+    // token to the previously saved host. The session still opens, and the embed sync
+    // reports the URL problem.
+    const hostResolved = isTunnelUrl(connectUrl);
+    if (hostResolved) storage.setDvUrl(connectUrl);
+
     // ── Push bot URL, tokens and live crew channels to GRDNConnect ───────────
     // A fresh token pair is minted here, so this push is unconditional. The host
     // keeps the host token and relays the client token to its clients.
@@ -224,8 +236,10 @@ async function handleStart(interaction) {
     // reports failure in its result rather than rejecting, but guard it anyway so a
     // thrown push cannot turn a started session into a command error.
     const [pushResult, { status: embedStatus }] = await Promise.all([
-        pushSessionConfig(interaction.guild, { mint: true, reason: 'session start' })
-            .catch(err => ({ pushed: false, error: err.message })),
+        hostResolved
+            ? pushSessionConfig(interaction.guild, { mint: true, reason: 'session start' })
+                .catch(err => ({ pushed: false, error: err.message }))
+            : Promise.resolve({ pushed: false, skipped: 'host tunnel URL not resolved' }),
         syncEmbedFromMod(interaction.guild),
     ]);
 
