@@ -88,4 +88,14 @@ module.exports = {
     // Name of the preset the scan writes into. Inspect it with /viewmods.
     SYNC_PRESET_NAME: 'Auto Sync',
 
+    // ── Ops session gating ──────────────────────────────────────────────────
+    // The ops channels (OPS_CHAT_CHANNEL_ID and the voice channels under
+    // OPS_CATEGORY_ID) open on /session start and close when the op ends.
+    // 'lock' keeps them visible but no send / no connect; 'hide' also denies view.
+    OPS_CLOSED_MODE: 'lock',
+    // #dvmp-announcements, where the start-of-op announcement posts. Empty disables it.
+    OPS_ANNOUNCE_CHANNEL_ID: '',
+    // @dv notified, pinged by that announcement. Empty posts with no ping.
+    DV_NOTIFIED_ROLE_ID: '',
+
 };

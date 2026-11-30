@@ -8,6 +8,7 @@ const { updateTrainBoard } = require('./utils/trainBoard');
 const { runRetention } = require('./utils/purgeForensics');
 const { sweepStaleSessions, SWEEP_INTERVAL_MS } = require('./utils/staleSessions');
 const { pushSessionConfig, isCrewChannel } = require('./utils/sessionConfig');
+const { reapplyOpsGate } = require('./utils/opsGate');
 
 const CRASH_LOG_PATH = 'C:\\GRDN\\bot\\crash.log';
 fs.mkdirSync(path.dirname(CRASH_LOG_PATH), { recursive: true });
@@ -116,6 +117,12 @@ client.once('ready', async () => {
         } catch (err) {
             console.error('[SessionConfig] startup', guild.id, err.message);
         }
+    }
+
+    // Re-apply the ops channel gate: a restart or crash must not leave the ops
+    // channels open with no session, or closed during one.
+    for (const [, guild] of client.guilds.cache) {
+        reapplyOpsGate(guild).catch(err => console.error('[opsGate] startup', guild.id, err.message));
     }
 
     // Safety net only. Forced, because the point is a host that restarted and is
