@@ -98,8 +98,8 @@ module.exports = {
     OPS_ANNOUNCE_CHANNEL_ID: process.env.OPS_ANNOUNCE_CHANNEL_ID || '1474625152594612376', // #dvmp-announcements
     DV_NOTIFIED_ROLE_ID:     process.env.DV_NOTIFIED_ROLE_ID     || '1476416405715816489', // @dv notified (default ops)
     DV_SPECOPS_ROLE_ID:      process.env.DV_SPECOPS_ROLE_ID      || '1573060727969947800', // @DV SpecOps, for GRDN SPEC OPS events
-    // When set, every announcement ping is swapped for this one role, so the owner can
-    // rehearse against a throwaway @test role before pinging real people.
-    OPS_TEST_PING_ROLE_ID:   process.env.OPS_TEST_PING_ROLE_ID   || '',
+    // Test mode: render the announcement exactly as it will live, @dv notified and all,
+    // but notify nobody. Set OPS_ANNOUNCE_SILENT=true in .env to rehearse, delete to go live.
+    OPS_ANNOUNCE_SILENT: process.env.OPS_ANNOUNCE_SILENT === 'true',
 
 };

@@ -64,8 +64,18 @@ function mapKeys(keys, val) {
     return o;
 }
 
-// Prior state of each gated key on every overwrite close will touch.
-function snapshotChannel(ch, keys, guildId, botId) {
+// True when the overwrite belongs to a guild member who holds a staff role, so their
+// own channel allow is left untouched by the gate (a member overwrite beats a role
+// one, so denying a staff member here would lock them out despite the staff-role allow).
+function isStaffMember(guild, userId) {
+    const m = guild.members.cache.get(userId);
+    return !!m && STAFF_ROLES.some(r => m.roles.cache.has(r));
+}
+
+// Prior state of each gated key on every overwrite close will touch: @everyone, any
+// non-staff role or member that currently allows a gated key, the staff roles, the bot.
+function snapshotChannel(ch, keys, guild, botId) {
+    const guildId = guild.id;
     const rec = {};
     const add = (id) => {
         const ow = ch.permissionOverwrites.cache.get(id);
@@ -75,10 +85,10 @@ function snapshotChannel(ch, keys, guildId, botId) {
     };
     add(guildId);
     for (const ow of ch.permissionOverwrites.cache.values()) {
-        if (ow.type === 0 && ow.id !== guildId && ow.id !== botId
-            && !STAFF_ROLES.includes(ow.id) && keys.some(k => ow.allow.has(k))) {
-            add(ow.id);
-        }
+        if (ow.id === guildId || ow.id === botId) continue;
+        if (ow.type === 0 && STAFF_ROLES.includes(ow.id)) continue;   // staff role, allowed below
+        if (ow.type === 1 && isStaffMember(guild, ow.id)) continue;   // staff member, left alone
+        if (keys.some(k => ow.allow.has(k))) add(ow.id);              // non-staff allower (role or member)
     }
     for (const id of STAFF_ROLES) add(id);
     if (botId) add(botId);
@@ -94,7 +104,7 @@ async function closeOpsChannels(guild) {
 
     // Snapshot and persist before mutating, so a crash mid-close can still be undone.
     const snapshot = {};
-    for (const ch of channels) snapshot[ch.id] = snapshotChannel(ch, gatedKeys(ch, hide), guild.id, botId);
+    for (const ch of channels) snapshot[ch.id] = snapshotChannel(ch, gatedKeys(ch, hide), guild, botId);
     storage.setOpsGateSnapshot(guild.id, snapshot);
 
     for (const ch of channels) {
@@ -102,9 +112,12 @@ async function closeOpsChannels(guild) {
         const grantIds = new Set([...STAFF_ROLES, botId].filter(Boolean));
         try {
             // Every recorded overwrite: staff and the bot are allowed the gated keys,
-            // @everyone and the allowers are denied them.
+            // @everyone and the allowers are denied them. Log a failed edit (for example
+            // a missing Manage Roles) rather than swallowing it, or the gate would look
+            // closed while nothing actually locked.
             for (const id of Object.keys(snapshot[ch.id])) {
-                await ch.permissionOverwrites.edit(id, mapKeys(keys, grantIds.has(id))).catch(() => {});
+                await ch.permissionOverwrites.edit(id, mapKeys(keys, grantIds.has(id)))
+                    .catch(err => console.error('[opsGate] close', ch.id, id, err.message));
             }
         } catch (err) {
             console.error('[opsGate] close', ch.id, err.message);

@@ -5,30 +5,33 @@
 //
 // Base ping is by event family: a "GRDN SPEC OPS" event pings DV SpecOps, everything
 // else pings @dv notified. The event's own role (CR, CBT, FS...) is added later by the
-// event-role feature; extraRoleIds keeps that a one-line change. OPS_TEST_PING_ROLE_ID,
-// when set, swaps every ping for one throwaway role so the owner can rehearse.
+// event-role feature; extraRoleIds keeps that a one-line change. OPS_ANNOUNCE_SILENT
+// renders the announcement live but notifies nobody, for a rehearsal.
 //
 // Skips silently if OPS_ANNOUNCE_CHANNEL_ID is unset or the channel is gone.
 
 const {
     OPS_ANNOUNCE_CHANNEL_ID, DV_NOTIFIED_ROLE_ID, DV_SPECOPS_ROLE_ID,
-    OPS_TEST_PING_ROLE_ID, DISPATCH_CHANNEL_ID,
+    OPS_ANNOUNCE_SILENT, DISPATCH_CHANNEL_ID,
 } = require('../config');
 
 function resolvePingRoles(event, extraRoleIds) {
-    if (OPS_TEST_PING_ROLE_ID) return [OPS_TEST_PING_ROLE_ID];
     const base = event && /^GRDN SPEC OPS/i.test(event.name) ? DV_SPECOPS_ROLE_ID : DV_NOTIFIED_ROLE_ID;
     return [base, ...extraRoleIds].filter(Boolean);
 }
 
-// The current (active) event, else the soonest upcoming one, or null.
+const EVENT_LOOKAHEAD_MS = 2 * 60 * 60 * 1000;
+
+// The active event, else a scheduled one starting within the next 2 hours, else null.
+// Without the window, an op on a quiet day would link a days-away event.
 async function findEvent(guild) {
     try {
         const events = [...(await guild.scheduledEvents.fetch()).values()];
         const ongoing = events.find(e => e.status === 2); // Active
         if (ongoing) return ongoing;
+        const cutoff = Date.now() + EVENT_LOOKAHEAD_MS;
         return events
-            .filter(e => e.status === 1 && e.scheduledStartTimestamp) // Scheduled
+            .filter(e => e.status === 1 && e.scheduledStartTimestamp && e.scheduledStartTimestamp <= cutoff)
             .sort((a, b) => a.scheduledStartTimestamp - b.scheduledStartTimestamp)[0] || null;
     } catch (err) {
         console.error('[opsAnnounce] event lookup failed:', err.message);
@@ -51,7 +54,8 @@ async function postOpsAnnouncement(guild, extraRoleIds = []) {
 
     await channel.send({
         content,
-        allowedMentions: { roles: roleIds },
+        // Silent mode renders the mentions but notifies nobody, for a live-looking rehearsal.
+        allowedMentions: OPS_ANNOUNCE_SILENT ? { parse: [], roles: [], users: [] } : { roles: roleIds },
     }).catch(err => console.error('[opsAnnounce] send failed:', err.message));
 }
 
