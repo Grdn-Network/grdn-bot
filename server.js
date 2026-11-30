@@ -7,10 +7,9 @@
 //   HTTP_BIND   — interface to bind (default: 127.0.0.1, loopback only)
 //   HTTP_SECRET — legacy global secret, accepted as host-level during migration
 //
-// Auth: every request carries x-secret, which is one of the two tokens minted for
-// the session (see utils/sessionAuth.js). A host token opens everything. A client
-// token opens only CLIENT_ROUTES below, because every player in the session holds
-// one.
+// Auth: every request carries x-secret, the per-session host token minted at
+// /session start (see utils/sessionAuth.js). It opens every endpoint. Clients
+// never call the bot: player actions relay through the host.
 //
 // Endpoints:
 //   POST /radio-change   — move a crew member's Discord VC based on train number
@@ -95,14 +94,8 @@ module.exports = function startServer(client) {
     app.use(express.json());
 
     // ── Auth middleware ───────────────────────────────────────────────────────
-    // Routes a client token may use. Everything else is host-only.
-    //
-    // A client token is held by every player in the session, because the host has
-    // to hand one over for crew voice switching to work. So it opens only what a
-    // client genuinely needs: moving its own voice channel, and reading the channel
-    // list. Crew reassignment, stats and the mod preset stay host-only.
-    const CLIENT_ROUTES = new Set(['/radio-change', '/radio-channels', '/ping']);
-
+    // Every valid x-secret is the host token (or the legacy HTTP_SECRET during
+    // migration), which opens every endpoint.
     app.use((req, res, next) => {
         const provided = req.headers['x-secret'];
 
@@ -116,12 +109,6 @@ module.exports = function startServer(client) {
         if (!role) {
             console.warn(`[HTTP] Rejected unauthorised request from ${req.ip}`);
             return res.status(401).json({ error: 'Unauthorized' });
-        }
-
-        const path = req.path.toLowerCase();
-        if (role === 'client' && !CLIENT_ROUTES.has(path)) {
-            console.warn(`[HTTP] Client token refused for ${req.method} ${path} from ${req.ip}`);
-            return res.status(403).json({ error: 'Forbidden', detail: 'host token required' });
         }
 
         req.authRole = role;

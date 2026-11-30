@@ -2,17 +2,16 @@
 // Builds and pushes /session-config to the host's GRDNConnect.
 //
 // One place decides what a host is told and when, so change detection and cadence
-// live on the bot rather than in the mod. The mod stores what it is given and
-// relays the client half to its clients; it never polls for any of it.
+// live on the bot rather than in the mod. The mod stores what it is given; it
+// never polls for any of it.
 //
 // What a host is sent:
 //   botUrl       — BOT_PUBLIC_URL, where the mod sends its own requests
 //   secret       — the host token. Opens every endpoint. Stays on the host.
-//   clientSecret — the client token. The host relays this one to its clients.
 //   channels     — the crew voice channels, in Discord order
 //
 // When:
-//   /session start            forced, with a freshly minted token pair
+//   /session start            forced, with a freshly minted token
 //   crew VC added/removed/renamed   on the Discord event, skipped if nothing changed
 //   RECONCILE_MS              forced, so a host that restarted mid-session and lost
 //                             its config gets it back without anyone noticing
@@ -74,9 +73,9 @@ async function pushSessionConfig(guild, { force = false, mint = false, reason = 
     let tokens = mint ? sessionAuth.mintTokens() : sessionAuth.currentTokens();
     if (mint) force = true;
 
-    // No live pair means the bot restarted mid-session, so whatever the host holds
+    // No live token means the bot restarted mid-session, so whatever the host holds
     // is already dead. Mint and tell it, whatever the fingerprint says.
-    if (!tokens.hostToken || !tokens.clientToken) {
+    if (!tokens.hostToken) {
         tokens = sessionAuth.mintTokens();
         force  = true;
     }
@@ -96,8 +95,7 @@ async function pushSessionConfig(guild, { force = false, mint = false, reason = 
             headers: { 'Content-Type': 'application/json', ...cfAccessHeaders() },
             body:    JSON.stringify({
                 botUrl,
-                secret:       tokens.hostToken,
-                clientSecret: tokens.clientToken,
+                secret: tokens.hostToken,
                 channels,
             }),
             timeout: PUSH_TIMEOUT_MS,
