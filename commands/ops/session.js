@@ -226,8 +226,7 @@ async function handleStart(interaction) {
     if (hostResolved) storage.setDvUrl(connectUrl);
 
     // ── Push bot URL, tokens and live crew channels to GRDNConnect ───────────
-    // A fresh token pair is minted here, so this push is unconditional. The host
-    // keeps the host token and relays the client token to its clients.
+    // A fresh host token is minted here, so this push is unconditional.
     //
     // Run the push and the embed sync concurrently so their host round-trips do not
     // stack against the deferReply, then surface a failed push below. The push used
@@ -361,7 +360,7 @@ async function handleEnd(interaction) {
 
     // Close session — writes final minutes to ops_log, clears session_crew
     const sessionId = storage.closeSession(guild.id, interaction.user.id, now);
-    sessionAuth.clear(); // revoke both of this session's auth tokens
+    sessionAuth.clear(); // revoke this session's auth token
     forgetHost();        // next session pushes config unconditionally
 
     let reset = 0, failed = 0;
