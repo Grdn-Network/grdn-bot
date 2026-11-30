@@ -35,17 +35,22 @@ function applyMod(payload) {
     return syncActivePreset(); // returns the active preset row (or null)
 }
 
-async function refreshOpsEmbed(interaction) {
+async function refreshOpsEmbedForGuild(guild) {
     try {
         const embedRow = db.prepare(`SELECT message_id FROM dispatch_embed WHERE id = 1`).get();
         if (!embedRow) return;
-        const channel = interaction.guild.channels.cache.get(DISPATCH_CHANNEL_ID);
+        const channel = guild.channels.cache.get(DISPATCH_CHANNEL_ID);
         if (!channel) return;
         const msg = await channel.messages.fetch(embedRow.message_id).catch(() => null);
         if (msg) await msg.edit({ embeds: [buildDispatchEmbed()], components: msg.components });
     } catch (err) {
         console.error('[modOps] embed refresh failed:', err);
     }
+}
+
+// Interaction-based callers (the /mod and /preset commands) keep their signature.
+async function refreshOpsEmbed(interaction) {
+    return refreshOpsEmbedForGuild(interaction.guild);
 }
 
 function buildModListReply(action, name) {
@@ -85,4 +90,4 @@ function buildModListReply(action, name) {
     return out;
 }
 
-module.exports = { applyMod, refreshOpsEmbed, buildModListReply };
+module.exports = { applyMod, refreshOpsEmbed, refreshOpsEmbedForGuild, buildModListReply };

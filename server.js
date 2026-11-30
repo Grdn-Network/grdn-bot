@@ -29,6 +29,7 @@ const { updateTrainBoard } = require('./utils/trainBoard');
 const { ChannelType } = require('discord.js');
 const { TRAIN_BOARD_CHANNEL_ID, CREW_VC_CATEGORY_ID, MOD_SYNC_BETA } = require('./config');
 const { applyScan } = require('./utils/modSync');
+const { refreshOpsEmbedForGuild } = require('./utils/modOps');
 
 const sessionAuth = require('./utils/sessionAuth');
 
@@ -126,6 +127,12 @@ module.exports = function startServer(client) {
             if (!Array.isArray(mods)) return res.status(400).json({ ok: false, status: 'bad_request' });
             const summary = applyScan(mods);
             console.log(`[ModSync] Applied scan: ${summary.total} mod(s) ${JSON.stringify(summary.counts)}${summary.skipped ? `, ${summary.skipped} skipped` : ''}`);
+            // Auto Sync is active, so the scan changed the live mod list. Re-render the
+            // ops embed now; otherwise the Required Mods embed only updates on the next
+            // preset toggle. Fire-and-forget so the response is not blocked.
+            if (summary.mirrored) {
+                for (const [, guild] of client.guilds.cache) refreshOpsEmbedForGuild(guild).catch(() => {});
+            }
             return res.json({ ok: true, ...summary });
         } catch (err) {
             console.error('[ModSync] apply failed:', err.message);
