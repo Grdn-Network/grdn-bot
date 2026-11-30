@@ -15,6 +15,9 @@ const loggingConfig = require('../config/logging.json');
 
 const CODE_IN_TITLE = /[[(]([A-Za-z0-9]{2,6})[)\]]\s*$/;
 const CODE_VALID = /^[A-Z0-9]{2,6}$/;
+// Codes that render as a mention everyone reads as a mass ping. EVERYONE also fails the
+// 2-6 length rule, but block both explicitly so the intent is clear.
+const RESERVED_CODES = new Set(['HERE', 'EVERYONE']);
 const BACKFILL_THROTTLE_MS = 250;
 const EVENT_NAME_MAX = 100;
 
@@ -23,11 +26,14 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 // Trailing [CODE] or (CODE) in a title, uppercased, or null.
 function parseTitleCode(name) {
     const m = (name || '').match(CODE_IN_TITLE);
-    return m ? m[1].toUpperCase() : null;
+    if (!m) return null;
+    const code = m[1].toUpperCase();
+    return isValidCode(code) ? code : null; // a reserved token (e.g. [HERE]) is not a code
 }
 
 function isValidCode(code) {
-    return CODE_VALID.test(code || '');
+    const c = (code || '').toUpperCase();
+    return CODE_VALID.test(c) && !RESERVED_CODES.has(c);
 }
 
 // The role for a code: reuse a bound role of that name (case-insensitive) if it still

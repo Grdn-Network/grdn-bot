@@ -23,7 +23,7 @@ module.exports = {
 
         const code = (interaction.fields.getTextInputValue('code') || '').trim().toUpperCase();
         if (!isValidCode(code)) {
-            return interaction.reply({ content: '❌ The code must be 2 to 6 letters or numbers.', flags: 64 });
+            return interaction.reply({ content: '❌ The code must be 2 to 6 letters or numbers, and not HERE or EVERYONE.', flags: 64 });
         }
 
         const eventId = interaction.customId.split(':')[2];
