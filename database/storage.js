@@ -480,6 +480,11 @@ function allEventRoleBindings() {
     return db.prepare(`SELECT event_id, role_id, role_name FROM event_roles`).all();
 }
 
+// Remove a single event's binding row (event ended, was deleted, or no longer exists).
+function deleteEventRole(eventId) {
+    db.prepare(`DELETE FROM event_roles WHERE event_id = ?`).run(eventId);
+}
+
 function isTitlePrompted(title) {
     return !!db.prepare(`SELECT 1 FROM event_prompts WHERE title = ?`).get(title);
 }
@@ -976,6 +981,7 @@ module.exports = {
     getEventRoleByName,
     bindEventRole,
     allEventRoleBindings,
+    deleteEventRole,
     isTitlePrompted,
     markTitlePrompted,
     clearTitlePrompted,

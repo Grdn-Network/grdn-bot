@@ -118,7 +118,60 @@ function logRename(client, actor, oldName, newName) {
     sendLog(client, loggingConfig.logChannel, embed);
 }
 
+// Delete an event ping role when nothing else needs it. A role is removed only if it is
+// tracked in event_roles (one of the bot's own event roles, never a hand-made role) and
+// no other event that still exists (its id is in liveEventIds) is bound to it. The event
+// being rebound or removed is passed as excludeEventId so its own binding does not keep
+// the role alive; call this while that binding still exists, so the role is still proven
+// to be a tracked event role. If liveEventIds is null the live set could not be fetched,
+// so nothing is deleted. Returns true only when the role was actually deleted.
+async function deleteRoleIfUnused(guild, roleId, { excludeEventId, liveEventIds }) {
+    if (!roleId || !liveEventIds) return false;
+    const bound = storage.allEventRoleBindings().filter(b => b.role_id === roleId);
+    if (!bound.length) return false; // not a tracked event role: never delete
+    if (bound.some(b => b.event_id !== excludeEventId && liveEventIds.has(b.event_id))) return false;
+    const role = guild.roles.cache.get(roleId);
+    if (!role) return false; // already gone by hand
+    try {
+        await role.delete('Event ping role no longer used by any event');
+        return true;
+    } catch (err) {
+        console.error('[eventRoles] role delete', roleId, err.message);
+        return false;
+    }
+}
+
+// Log an event role change: the event, the old role name, the new role, and whether the
+// old role was deleted (unused) or kept (another event still uses it).
+function logRoleRebind(client, event, fromRoleName, toRole, oldRoleDeleted) {
+    const embed = new EmbedBuilder()
+        .setTitle('Event role changed')
+        .setColor(0x5865F2)
+        .addFields(
+            { name: 'Event', value: String(event.name || event.id).slice(0, 1024) },
+            { name: 'From',  value: fromRoleName ? String(fromRoleName).slice(0, 1024) : '(none)' },
+            { name: 'To',    value: String(toRole.name).slice(0, 1024) },
+            { name: 'Old role', value: oldRoleDeleted ? 'deleted (unused)' : 'kept (still in use)' },
+        )
+        .setTimestamp();
+    sendLog(client, loggingConfig.logChannel, embed);
+}
+
+// Log an event role removal: the role name and why it was removed.
+function logRoleDeleted(client, roleName, context) {
+    const embed = new EmbedBuilder()
+        .setTitle('Event role removed')
+        .setColor(0xED4245)
+        .addFields(
+            { name: 'Role',   value: roleName ? String(roleName).slice(0, 1024) : '(unknown)' },
+            { name: 'Reason', value: String(context || 'no longer used').slice(0, 1024) },
+        )
+        .setTimestamp();
+    sendLog(client, loggingConfig.logChannel, embed);
+}
+
 module.exports = {
     parseTitleCode, isValidCode, resolveOrCreateRole, backfillRole,
     addMemberRole, removeMemberRole, renameEventWithCode, logRename,
+    deleteRoleIfUnused, logRoleRebind, logRoleDeleted,
 };
