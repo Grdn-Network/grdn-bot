@@ -1,19 +1,7 @@
 // events/eventRoleSync.js
-// Keeps event ping roles in sync with scheduled events: auto-binds a coded event or
-// prompts #hosting for a tokenless one, backfills Interested subscribers on first bind,
-// and adds or removes the role live as people subscribe or unsubscribe. A rename that
-// adds a [CODE] binds without a restart, and a rename that CHANGES the code rebinds to
-// the new role and frees the old one if no other live event uses it.
-//
-// When an event goes away the role is released: a deleted event, or a non-recurring one
-// going Completed or Canceled, unbinds and (if no other scheduled or active event shares
-// the role) deletes it. Recurring events are left alone; Discord rolls them to the next
-// date on the same id. Only roles tracked in event_roles are ever deleted, so a hand-made
-// role is never touched, and a failed delete is logged but still leaves the table clean.
-//
-// On startup it binds coded events it has not seen, prompts once per tokenless unbound
-// title (a title already answered or asked about is skipped), and clears bindings whose
-// events no longer exist, freeing their roles under the same unused check.
+// Keeps event ping roles in step with scheduled events: binds coded events or prompts
+// #hosting for tokenless ones, rebinds when a code changes, and frees a role once no
+// live event uses it.
 
 const {
     EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, GuildScheduledEventStatus,
@@ -37,19 +25,16 @@ async function autoBind(guild, event, code) {
     return role;
 }
 
-// The ids of the guild's scheduled and active events, or null if the fetch failed. A
-// null set means "cannot tell what still exists", so callers skip role deletion rather
-// than risk removing a role a sibling event still needs.
+// Ids of the guild's live events, or null when the fetch fails so callers skip deletion
+// rather than drop a role a sibling event still needs.
 async function liveEventIdSet(guild) {
     const events = await guild.scheduledEvents.fetch().catch(() => null);
     return events ? new Set([...events.keys()]) : null;
 }
 
-// A bound event whose title code changed: move it to the new code's role (same resolve
-// and clash rules as autoBind), then free the old role if no other live event uses it.
-// The old role is checked and freed BEFORE the binding moves, so it is still proven to
-// be a tracked event role; the move itself is synchronous, so the event is never seen
-// pointing at a deleted role. A clash leaves the existing binding untouched.
+// Move a bound event to its new code's role, then free the old role if unused. The old
+// role is freed before the binding moves, so it is still known as a tracked event role;
+// the move is synchronous, so the event is never seen pointing at a deleted role.
 async function rebindEvent(guild, event, code, binding, liveEventIds) {
     const newRole = await resolveOrCreateRole(guild, code);
     if (!newRole) {
@@ -62,10 +47,8 @@ async function rebindEvent(guild, event, code, binding, liveEventIds) {
     logRoleRebind(guild.client, event, binding.roleName, newRole, deleted);
 }
 
-// An event that is gone (deleted, ended, or canceled): free its role if no other live
-// event uses it, then drop its binding. The role is freed before the unbind so it is
-// still proven to be a tracked event role. The binding is dropped either way, so a
-// failed delete (logged inside the helper) still leaves the table consistent.
+// Free a gone event's role if no live event still uses it, then drop its binding. The
+// binding is dropped even when the delete fails, keeping the table consistent.
 async function removeEventRole(guild, eventId, liveEventIds, context) {
     const binding = storage.getEventRole(eventId);
     if (!binding) return;
@@ -126,10 +109,8 @@ async function onEventUpdate(event) {
     const guild = event.guild;
     if (!guild) return;
 
-    // Event ending: a non-recurring event going Completed or Canceled releases its role.
-    // A recurring event is left alone; Discord rolls it to its next date, same id and role.
-    // Keyed on the binding, not the title, so a tracked event still releases its role even
-    // if its name was changed to no longer read as an ops event.
+    // A completed or canceled non-recurring event releases its role; a recurring one is
+    // left for Discord to roll over. Keyed on the binding so a renamed event still releases.
     if ((event.status === GuildScheduledEventStatus.Completed
         || event.status === GuildScheduledEventStatus.Canceled) && !event.recurrenceRule) {
         if (!storage.getEventRole(event.id)) return;
@@ -139,22 +120,17 @@ async function onEventUpdate(event) {
         return;
     }
 
-    // Binding and rebinding only apply to events whose title reads as an ops event.
+    // Binding and rebinding apply only to ops-titled events.
     if (!isOpsEvent(event.name)) return;
 
     const code = parseTitleCode(event.name);
     const binding = storage.getEventRole(event.id);
 
-    // No code now (tag removed, or never had one): keep any existing binding as-is.
-    if (!code) return;
-    // Newly coded and unbound: bind it, same as a create.
+    if (!code) return;                                        // tag removed: keep any binding
     if (!binding) { await autoBind(guild, event, code); return; }
-    // A deliberate "No role" tombstone stays as chosen; a bound role whose name already
-    // matches the code needs nothing.
-    if (!binding.roleId) return;
+    if (!binding.roleId) return;                              // deliberate "no role" stays
     if (binding.roleName && binding.roleName.toLowerCase() === code.toLowerCase()) return;
 
-    // The code changed on a bound event (host fixed a typo): rebind to the new role.
     const liveEventIds = await liveEventIdSet(guild);
     await rebindEvent(guild, event, code, binding, liveEventIds);
 }
@@ -170,12 +146,9 @@ module.exports = (client) => {
     client.on('guildScheduledEventCreate', event =>
         onEventCreate(event).catch(err => console.error('[eventRoleSync] create', err.message)));
 
-    // A rename that adds or changes a [CODE] rebinds without a restart; a completed or
-    // canceled non-recurring event releases its role.
     client.on('guildScheduledEventUpdate', (_old, event) =>
         onEventUpdate(event).catch(err => console.error('[eventRoleSync] update', err.message)));
 
-    // A deleted event releases its role (if no other live event shares it).
     client.on('guildScheduledEventDelete', event =>
         onEventDelete(event).catch(err => console.error('[eventRoleSync] delete', err.message)));
 
@@ -189,10 +162,8 @@ module.exports = (client) => {
         if (binding && binding.roleId && event.guild) removeMemberRole(event.guild, user.id, binding.roleId);
     });
 
-    // Startup: bind coded events not yet seen; prompt once per tokenless unbound title,
-    // skipping any title already answered or previously asked about; then clear bindings
-    // whose events no longer exist (deleted while offline) and free their roles. The bot
-    // is single-guild, so every binding belongs to the guild whose events we fetched.
+    // Startup: bind coded events, prompt once per tokenless unbound title, then clear
+    // bindings whose events are gone and free their roles. Single-guild.
     client.once('ready', async () => {
         for (const [, guild] of client.guilds.cache) {
             try {

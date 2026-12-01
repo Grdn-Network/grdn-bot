@@ -118,13 +118,9 @@ function logRename(client, actor, oldName, newName) {
     sendLog(client, loggingConfig.logChannel, embed);
 }
 
-// Delete an event ping role when nothing else needs it. A role is removed only if it is
-// tracked in event_roles (one of the bot's own event roles, never a hand-made role) and
-// no other event that still exists (its id is in liveEventIds) is bound to it. The event
-// being rebound or removed is passed as excludeEventId so its own binding does not keep
-// the role alive; call this while that binding still exists, so the role is still proven
-// to be a tracked event role. If liveEventIds is null the live set could not be fetched,
-// so nothing is deleted. Returns true only when the role was actually deleted.
+// Delete an event role only if it is tracked in event_roles and no other live event (id
+// in liveEventIds) is bound to it; a null live set means skip. Call while the event's own
+// binding still exists, excluded here, so the role is still known as a tracked one.
 async function deleteRoleIfUnused(guild, roleId, { excludeEventId, liveEventIds }) {
     if (!roleId || !liveEventIds) return false;
     const bound = storage.allEventRoleBindings().filter(b => b.role_id === roleId);
@@ -141,8 +137,7 @@ async function deleteRoleIfUnused(guild, roleId, { excludeEventId, liveEventIds 
     }
 }
 
-// Log an event role change: the event, the old role name, the new role, and whether the
-// old role was deleted (unused) or kept (another event still uses it).
+// Log an event role change to the log channel.
 function logRoleRebind(client, event, fromRoleName, toRole, oldRoleDeleted) {
     const embed = new EmbedBuilder()
         .setTitle('Event role changed')
@@ -157,7 +152,7 @@ function logRoleRebind(client, event, fromRoleName, toRole, oldRoleDeleted) {
     sendLog(client, loggingConfig.logChannel, embed);
 }
 
-// Log an event role removal: the role name and why it was removed.
+// Log an event role removal to the log channel.
 function logRoleDeleted(client, roleName, context) {
     const embed = new EmbedBuilder()
         .setTitle('Event role removed')
