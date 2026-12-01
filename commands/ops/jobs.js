@@ -1,9 +1,9 @@
 // commands/ops/jobs.js
 // /jobs filter:[all|accepted|assigned]
 //
-//   all      — every job currently in the session
-//   accepted — jobs that are in-progress (InProgress state)
-//   assigned — jobs grouped by which loco they're attached to
+//   all     : every job currently in the session
+//   accepted: jobs that are in-progress (InProgress state)
+//   assigned: jobs grouped by which loco they're attached to
 //
 // Queries the running DV game via GRDNConnect (/jobs and /locos endpoints).
 // Available to all crew. Reply is public so the whole channel can see it.
@@ -181,7 +181,7 @@ module.exports = {
                     embed.setDescription(
                         locos.length === 0
                             ? 'No locos found in the session.'
-                            : `${locos.length} loco${locos.length !== 1 ? 's' : ''} found — none have assigned jobs yet.`
+                            : `${locos.length} loco${locos.length !== 1 ? 's' : ''} found: none have assigned jobs yet.`
                     );
                     return interaction.editReply({ embeds: [embed] });
                 }
@@ -192,7 +192,7 @@ module.exports = {
                     const lines     = loco.jobs.map(fmtAssignedJobLine);
                     const chunks    = chunkLines(lines, 1020);
                     embed.addFields({ name: fieldName, value: chunks[0] ?? '—' });
-                    // Rare: loco with too many jobs — overflow to continuation fields
+                    // Rare: loco with too many jobs: overflow to continuation fields
                     for (let i = 1; i < Math.min(chunks.length, 2); i++)
                         embed.addFields({ name: `↳ ${fieldName} (cont.)`, value: chunks[i] });
                 }

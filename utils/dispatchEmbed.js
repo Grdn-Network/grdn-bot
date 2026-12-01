@@ -9,9 +9,9 @@ const db = require('../database/db');
 /**
  * Reads all dispatch_settings and returns a fully-built EmbedBuilder.
  * Sections (top → bottom):
- *   📋 Setup          — editable, static instructions
- *   📦 Required Mods  — editable, mod list with links
- *   📡 Remote Dispatch Setup — editable, RD username instructions
+ *   📋 Setup         : editable, static instructions
+ *   📦 Required Mods : editable, mod list with links
+ *   📡 Remote Dispatch Setup: editable, RD username instructions
  *   Server Name / Server Password (inline)
  *   Remote Dispatch Link
  *   Remote Dispatch Password
@@ -42,7 +42,7 @@ function buildDispatchEmbed() {
             { name: '📡 Remote Dispatch Setup', value: s.rd_setup    || 'Not configured.', inline: false },
             { name: 'Server Name',             value: opsActive ? (s.server_name     || 'Not set') : '—', inline: true  },
             { name: 'Server Password',         value: opsActive ? (s.server_password || 'Not set') : '—', inline: true  },
-            { name: 'Remote Dispatch Link',    value: opsActive ? (s.remote_link     || 'Not set') : 'No operation started — check the Events tab for the next session.', inline: false },
+            { name: 'Remote Dispatch Link',    value: opsActive ? (s.remote_link     || 'Not set') : 'No operation started: check the Events tab for the next session.', inline: false },
             { name: 'Remote Dispatch Password', value: s.remote_password || 'GRDN',    inline: true  }
         )
         .setTimestamp();

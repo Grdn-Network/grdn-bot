@@ -55,7 +55,7 @@ module.exports = (client) => {
         }
     }
 
-    // Safe reply helper — works whether interaction is fresh, deferred, or already replied.
+    // Safe reply helper: works whether interaction is fresh, deferred, or already replied.
     async function safeReply(interaction, payload) {
         try {
             if (interaction.replied || interaction.deferred) {
@@ -64,7 +64,7 @@ module.exports = (client) => {
                 await interaction.reply(payload);
             }
         } catch {
-            // Interaction expired or unreachable — nothing we can do
+            // Interaction expired or unreachable: nothing we can do
         }
     }
 

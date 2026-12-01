@@ -6,7 +6,7 @@
 // Recording is silent and must never interrupt the interaction it is logging,
 // so every function here swallows its own errors.
 //
-// Read side: /activity (admin only). See grdn-bot issue #13.
+// Read side: /activity (admin only).
 
 const db = require('../database/db');
 const loggingConfig = require('../config/logging.json');

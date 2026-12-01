@@ -1,5 +1,5 @@
 // commands/crew/profile.js
-// Full crew card — profile info, hours breakdown, ops attended.
+// Full crew card: profile info, hours breakdown, ops attended.
 // Replaces both the old /profile and /hours commands.
 
 const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');

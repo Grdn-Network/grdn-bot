@@ -2,7 +2,7 @@
 // BETA. Turns a scanned mod list (from GRDNConnect's read of DVMP's
 // ModCompatibilityManager) into the "Auto Sync" preset, categorized.
 //
-// Merge rules (see grdn-bot #11):
+// Merge rules:
 //   - version + category come from the scan (authoritative).
 //   - url + display name are preserved from what's already stored for that
 //     mod_id, so links/names you curated once are never lost on a re-scan.

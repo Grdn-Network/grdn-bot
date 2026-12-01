@@ -1,5 +1,5 @@
 // commands/ops/unassign.js
-// /unassign train: — clear the assignment for a train. Staff only.
+// /unassign train: clear the assignment for a train. Staff only.
 
 const { SlashCommandBuilder } = require('discord.js');
 const storage = require('../../database/storage');

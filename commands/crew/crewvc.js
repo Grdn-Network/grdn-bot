@@ -1,6 +1,6 @@
 // commands/crew/crewvc.js
 //
-// Smart crew VC command — context-aware:
+// Smart crew VC command: context-aware:
 //   • Already in a Crew VC → refresh the channel name with your train number
 //   • Not in a Crew VC     → create a new one (and move you in if you're in any VC)
 

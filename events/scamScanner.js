@@ -1,7 +1,6 @@
 // events/scamScanner.js
 // Anti-scam message scanner. NEWCOMER role is the trust boundary; frequency
 // (same message bursting across channels within a minute) escalates to high.
-// See grdn-bot issue #3.
 //
 // Tiers (newcomers):
 //   medium: a link anywhere, or media outside the whitelisted channels

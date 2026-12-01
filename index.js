@@ -28,7 +28,7 @@ const client = new Client({
 
 client.db = require('./database/db');
 
-// Load commands — recursively walks commands/ subdirectories
+// Load commands: recursively walks commands/ subdirectories
 client.commands = new Collection();
 function loadCommands(dir) {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -80,7 +80,7 @@ client.once('ready', async () => {
     ).get();
     if (!hasActiveSession) {
         db.prepare(`UPDATE dispatch_settings SET ops_active = 0 WHERE id = 1`).run();
-        console.log('[Startup] No active session found — ops_active cleared.');
+        console.log('[Startup] No active session found: ops_active cleared.');
     }
 
     // Prune old purge forensics: saved media after 7 days, records after 90.
@@ -104,14 +104,9 @@ client.once('ready', async () => {
         }
     }, TRAIN_BOARD_POLL_MS);
 
-    // One-time recovery right after startup, before the reconcile interval's first
-    // tick. The minted token pair lives only in memory (utils/sessionAuth.js), so a
-    // restart mid-session leaves every host holding a token this process no longer
-    // knows, and stats, radio and crew voice all reject until the config is pushed
-    // again. Waiting for the interval would keep the session dark for up to
-    // SESSION_CONFIG_RECONCILE_MS. pushSessionConfig mints a fresh pair when the live
-    // one is empty, so this needs no token logic of its own. Best effort: a host
-    // whose game is down recovers on the next reconcile tick instead.
+    // One-time recovery right after startup: a restart drops the in-memory token
+    // pair, so hosts hold a token this process cannot verify until config is pushed.
+    // Push now rather than wait for the reconcile interval.
     for (const [, guild] of client.guilds.cache) {
         try {
             if (!storage.getActiveSession(guild.id)) continue;
@@ -235,9 +230,9 @@ async function handleCrash(type, err) {
     process.exit(1);
 }
 
-// Non-fatal Discord errors — don't kill the bot
+// Non-fatal Discord errors: don't kill the bot
 function isNonFatal(err) {
-    if (err?.code === 10062) return true; // Unknown interaction — expired
+    if (err?.code === 10062) return true; // Unknown interaction: expired
     if (err?.code === 40060) return true; // Interaction already acknowledged
     if (err?.message?.includes('Opening handshake has timed out')) return true; // WebSocket timeout
     if (err?.message?.includes('The reply to this interaction has already been sent')) return true;

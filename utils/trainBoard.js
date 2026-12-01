@@ -51,11 +51,11 @@ function normalizeLoco(id) {
 // Confirmed against Assembly-CSharp.dll TrainCarType enum reflection.
 const DV_LOCO_TYPE_MAP = {
     // DE2 (Shunter)
-    'shunter':          'DE2',   // LocoShunter — pre-1.0 enum name
+    'shunter':          'DE2',   // LocoShunter: pre-1.0 enum name
     'locoshunter':      'DE2',
     'de2':              'DE2',
 
-    // DE6 — enum value is "LocoDiesel", NOT "LocoDE6"
+    // DE6: enum value is "LocoDiesel", NOT "LocoDE6"
     'diesel':           'DE6',
     'locodiesel':       'DE6',
     'de6':              'DE6',
@@ -74,13 +74,13 @@ const DV_LOCO_TYPE_MAP = {
     's060':             'S060',
     'locos060':         'S060',
 
-    // S282 — enum value is "LocoSteamHeavy"
+    // S282: enum value is "LocoSteamHeavy"
     's282':             'S282',
     'steamheavy':       'S282',
     'locosteamheavy':   'S282',
     'tender':           'S282T', // Tender car for S282
 
-    // BE2 (Microshunter) — enum value is "LocoMicroshunter"
+    // BE2 (Microshunter): enum value is "LocoMicroshunter"
     'be2':              'BE2',
     'microshunter':     'BE2',
     'locomicroshunter': 'BE2',
@@ -120,7 +120,7 @@ function formatLocoId(locoId, locoType) {
  *   1. Exact key match on full normalised ID
  *   2. If locoType is set: find a loco whose game ID or locoType field contains
  *      the type string AND whose ID ends with the train number
- *   3. Number-only suffix fuzzy match (fallback — e.g. "001" → "de2 001")
+ *   3. Number-only suffix fuzzy match (fallback: e.g. "001" → "de2 001")
  */
 function findLoco(locoMap, trainNumber, locoType) {
   if (!locoMap || !locoMap.size) return null;
@@ -156,7 +156,7 @@ async function fetchLocoMap(guildId) {
   try {
     const dvUrl = storage.getDvBaseUrl();
     if (!dvUrl) {
-      console.log('[TrainBoard] fetchLocoMap: no DV URL set in DB — skipping fetch');
+      console.log('[TrainBoard] fetchLocoMap: no DV URL set in DB: skipping fetch');
       return null;
     }
 
@@ -237,12 +237,12 @@ async function updateTrainBoard(client, guildId, channelId) {
         .some(v => v && v !== '—');
 
       if (hasManual) {
-        // Manual — bold loco ID
+        // Manual: bold loco ID
         lines.push(formatLine(`**${displayId}**`,
           assign.dep, assign.des, assign.trk, assign.job));
 
       } else if (liveData && liveData.jobs && liveData.jobs.length > 0) {
-        // Live — italic loco ID, one line per job
+        // Live: italic loco ID, one line per job
         for (const j of liveData.jobs) {
           const jobDisplay = j.state === 'InProgress'
             ? (j.jobId ?? '—')

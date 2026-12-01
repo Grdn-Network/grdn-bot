@@ -14,7 +14,7 @@ module.exports = {
     ADMIN_ROLE: '1474625834798022828',
     DISPATCH_QUAL_ROLE: '1474628588568580146',
     HOST_ROLE: '1482790161174761542',
-    DVMP_COMMAND_ROLE: '1503297126585860187', // dvmp-command — pseudo-admin
+    DVMP_COMMAND_ROLE: '1503297126585860187', // dvmp-command: pseudo-admin
 
     // Roles allowed to perform staff actions
     STAFF_ROLES: [
@@ -33,7 +33,7 @@ module.exports = {
 
     NEWCOMER_ROLE: '1474628430149718141',
 
-    // Crew Voice Channels — set this to the category ID where Crew VCs should be created
+    // Crew Voice Channels: set this to the category ID where Crew VCs should be created
     CREW_VC_CATEGORY_ID: '1474550973878767660',
 
     // ── Security / anti-scam ────────────────────────────────────────────
@@ -72,7 +72,7 @@ module.exports = {
     SCAM_BURST_THRESHOLD: 2,
 
     // "Member" role, earned after a first op. Not currently used by any
-    // permission gate (preset editing is staff-only, see #10). Kept as a known
+    // permission gate (preset editing is staff-only). Kept as a known
     // role ID. Some old invite links wrongly grant it alongside NEWCOMER, and
     // MEMBER_AUTOSTRIP can strip it from newcomers (still off for now).
     MEMBER_ROLE: '1474628279213228204',

@@ -49,7 +49,7 @@ const handler = (client) => {
                 for (const vc of vcs) {
                     const ch = guild.channels.cache.get(vc.channel_id);
                     if (!ch) {
-                        // Channel no longer exists — clean up DB
+                        // Channel gone: clean up DB
                         storage.removeCrewVC(vc.channel_id);
                     } else if (ch.members.size === 0) {
                         scheduleDelete(client, vc.channel_id);
@@ -63,14 +63,14 @@ const handler = (client) => {
 
     client.on('voiceStateUpdate', (oldState, newState) => {
         try {
-            // Someone left a crew VC — schedule deletion if now empty
+            // Someone left a crew VC: schedule deletion if now empty
             if (oldState.channel) {
                 const vc = storage.getCrewVCByChannel(oldState.channel.id);
                 if (vc && oldState.channel.members.size === 0) {
                     scheduleDelete(client, oldState.channel.id);
                 }
             }
-            // Someone joined a crew VC — cancel any pending deletion
+            // Someone joined a crew VC: cancel any pending deletion
             if (newState.channel) {
                 const vc = storage.getCrewVCByChannel(newState.channel.id);
                 if (vc) cancelDelete(newState.channel.id);

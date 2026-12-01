@@ -16,7 +16,7 @@ const { updateTrainBoard } = require('../utils/trainBoard');
 const { TRAIN_BOARD_CHANNEL_ID, DVMP_COMMAND_ROLE } = require('../config');
 
 module.exports = {
-    // Dynamic custom ID — matched by prefix, not exact string
+    // Dynamic custom ID: matched by prefix, not exact string
     matches: (id) => id.startsWith('linksteam:'),
 
     async execute(interaction) {
@@ -89,7 +89,7 @@ module.exports = {
         const updatedEmbed  = EmbedBuilder.from(originalEmbed)
             .setTitle('✅ Account linked')
             .setColor(0x57F287)
-            .setDescription(`Linked to <@${discordId}>.\nFuture sessions are now fully automatic — no Discord commands needed.`);
+            .setDescription(`Linked to <@${discordId}>.\nFuture sessions are now fully automatic: no Discord commands needed.`);
 
         const disabledRow = new ActionRowBuilder().addComponents(
             ButtonBuilder.from(interaction.message.components[0].components[0])

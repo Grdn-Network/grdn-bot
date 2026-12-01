@@ -1,7 +1,6 @@
 // commands/admin/activity.js
 // Reads the central activity log: who ran what, and with which arguments.
 // Admin only, and always ephemeral, so the log stays private.
-// See grdn-bot issue #13.
 
 const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
 const { hasAnyRole } = require('../../utils/permissions');

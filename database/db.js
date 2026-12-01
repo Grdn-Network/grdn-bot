@@ -50,11 +50,11 @@ db.prepare(`
 try { db.prepare(`ALTER TABLE dispatch_settings ADD COLUMN setup_notes TEXT`).run(); } catch {}
 try { db.prepare(`ALTER TABLE dispatch_settings ADD COLUMN mods_list   TEXT`).run(); } catch {}
 try { db.prepare(`ALTER TABLE dispatch_settings ADD COLUMN rd_setup    TEXT`).run(); } catch {}
-// Migrate: ops_active flag — 1 while a session is running, 0 otherwise
+// Migrate: ops_active flag: 1 while a session is running, 0 otherwise
 try { db.prepare(`ALTER TABLE dispatch_settings ADD COLUMN ops_active INTEGER NOT NULL DEFAULT 0`).run(); } catch {}
-// Migrate: interchange_mode — 1 = toggle is on (pre-start), 0 = off; consumed at /session start
+// Migrate: interchange_mode: 1 = toggle is on (pre-start), 0 = off; consumed at /session start
 try { db.prepare(`ALTER TABLE dispatch_settings ADD COLUMN interchange_mode INTEGER NOT NULL DEFAULT 0`).run(); } catch {}
-// Migrate: hub_stations — JSON array of yard IDs treated as hub stops for leg classification
+// Migrate: hub_stations: JSON array of yard IDs treated as hub stops for leg classification
 try { db.prepare(`ALTER TABLE dispatch_settings ADD COLUMN hub_stations TEXT NOT NULL DEFAULT '["MF","HB"]'`).run(); } catch {}
 
 // Seed default text for any rows that have nulls (first run after migration)
@@ -62,11 +62,11 @@ db.prepare(`
     UPDATE dispatch_settings SET
         setup_notes = COALESCE(setup_notes, 'Use \`/setcrew\` to create your crew profile and join an ops session. Check out <#1474625317359452415> and <#1477255961537155243>.'),
         mods_list   = COALESCE(mods_list,   'Mod list not yet configured.'),
-        rd_setup    = COALESCE(rd_setup,    'On the Remote Dispatch website you will be asked to choose a username — pick one you will remember and keep it consistent between sessions.')
+        rd_setup    = COALESCE(rd_setup,    'On the Remote Dispatch website you will be asked to choose a username: pick one you will remember and keep it consistent between sessions.')
     WHERE id = 1
 `).run();
 
-// Fix previously-seeded defaults that had incorrect wording
+// Correct the seeded default wording.
 db.prepare(`
     UPDATE dispatch_settings
     SET setup_notes = 'Use \`/setcrew\` to create your crew profile and join an ops session. Check out <#1474625317359452415> and <#1477255961537155243>.'
@@ -99,7 +99,7 @@ db.prepare(`
 
 // Migrate: add version column to existing installs
 try { db.prepare(`ALTER TABLE mods ADD COLUMN version TEXT`).run(); } catch {}
-// Migrate: official flag — 1 = shown in embed (default), 0 = unofficial/hidden
+// Migrate: official flag: 1 = shown in embed (default), 0 = unofficial/hidden
 try { db.prepare(`ALTER TABLE mods ADD COLUMN official INTEGER NOT NULL DEFAULT 1`).run(); } catch {}
 db.prepare(`UPDATE mods SET official = 1 WHERE official IS NULL`).run();
 // Migrate: category, which ops-embed section a mod sits in.
@@ -252,7 +252,7 @@ db.prepare(`
 
 // Migrate: add session_type if not present
 try { db.prepare(`ALTER TABLE ops_sessions ADD COLUMN session_type TEXT NOT NULL DEFAULT 'official'`).run(); } catch {}
-// Migrate: ops_mode — 'standard' or 'interchange' (set at session start from dispatch_settings)
+// Migrate: ops_mode: 'standard' or 'interchange' (set at session start from dispatch_settings)
 try { db.prepare(`ALTER TABLE ops_sessions ADD COLUMN ops_mode TEXT NOT NULL DEFAULT 'standard'`).run(); } catch {}
 
 db.prepare(`
@@ -272,12 +272,12 @@ db.prepare(`
 db.prepare(`UPDATE registrations SET type = 'Yard Crew' WHERE type = 'Shunter'`).run();
 // Rename Dispatcher → Controller
 db.prepare(`UPDATE registrations SET type = 'Controller' WHERE type = 'Dispatcher'`).run();
-// Retire the TrainMaster crew type → fold into Road Crew. The TrainMaster Discord role is untouched (see grdn-bot#14).
+// Retire the TrainMaster crew type → fold into Road Crew. The TrainMaster Discord role is untouched.
 db.prepare(`UPDATE registrations SET type = 'Road Crew' WHERE type = 'TrainMaster'`).run();
 
-// Add active flag — 1 = active, 0 = soft-deleted (kept for records)
+// Add active flag: 1 = active, 0 = soft-deleted (kept for records)
 try { db.prepare(`ALTER TABLE registrations ADD COLUMN active INTEGER NOT NULL DEFAULT 1`).run(); } catch {}
-// Add loco_type — DV locomotive type (e.g. DE2, DH4) for precise train board matching
+// Add loco_type: DV locomotive type (e.g. DE2, DH4) for precise train board matching
 try { db.prepare(`ALTER TABLE registrations ADD COLUMN loco_type TEXT`).run(); } catch {}
 // Ensure existing rows are marked active
 db.prepare(`UPDATE registrations SET active = 1 WHERE active IS NULL`).run();
@@ -305,11 +305,8 @@ if (!bonusGranted) {
     db.prepare(`INSERT INTO ops_meta (key, value) VALUES ('bonus_granted', '1')`).run();
 }
 
-// One-time recalc: remove hours logged from unofficial ops. Unofficial sessions
-// were never meant to count toward the leaderboard, but before session-type
-// gating landed they accrued hours like any other. This clears exactly those
-// rows (matched by their session's type), and nothing else. Guarded so it runs
-// once. New unofficial ops no longer log hours at all.
+// One-time recalc: remove hours that unofficial ops logged before session-type
+// gating. Matched by the session's type, and guarded to run once.
 if (!db.prepare(`SELECT value FROM ops_meta WHERE key = 'unofficial_hours_purged'`).get()) {
     const res = db.prepare(`
         DELETE FROM ops_log
@@ -320,7 +317,7 @@ if (!db.prepare(`SELECT value FROM ops_meta WHERE key = 'unofficial_hours_purged
 }
 
 /* -----------------------------------------------------
-   SESSION CREW — explicit opt-in per official session
+   SESSION CREW: explicit opt-in per official session
    Only users who run /setcrew while a session is active
    are tracked here. opsVoiceTracker checks this before
    logging hours, so informal /setcrew users are never
@@ -347,7 +344,7 @@ db.prepare(`
 `).run();
 
 /* -----------------------------------------------------
-   SESSION STATS — per-job attribution
+   SESSION STATS: per-job attribution
    One row per /complete, regardless of ops_mode.
    leg_type is null when ops_mode = 'standard'.
 ----------------------------------------------------- */
@@ -369,7 +366,7 @@ db.prepare(`
 `).run();
 
 /* -----------------------------------------------------
-   SESSION STATS — per-player totals, updated live
+   SESSION STATS: per-player totals, updated live
    Primary key: (session_id, user_id)
 ----------------------------------------------------- */
 db.prepare(`
@@ -387,7 +384,7 @@ db.prepare(`
 `).run();
 
 /* -----------------------------------------------------
-   LIFETIME STATS — cumulative per-player totals
+   LIFETIME STATS: cumulative per-player totals
    Updated at each job completion and car-miles push.
 ----------------------------------------------------- */
 db.prepare(`
@@ -404,7 +401,7 @@ db.prepare(`
 `).run();
 
 /* -----------------------------------------------------
-   ACTIVITY LOG — one row per command, button, and modal use.
+   ACTIVITY LOG: one row per command, button, and modal use.
    Records who did what, with the arguments they passed, so an
    action can always be traced back to a person. Written by
    interactionHandler, read by /activity (admin only).

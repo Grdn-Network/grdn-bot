@@ -1,24 +1,24 @@
 // server.js
-// Express HTTP server — receives pushes from GRDNConnect instances.
+// Express HTTP server: receives pushes from GRDNConnect instances.
 // Runs alongside the Discord bot in index.js.
 //
 // Environment variables:
-//   HTTP_PORT   — port to listen on (default: 3000)
-//   HTTP_BIND   — interface to bind (default: 127.0.0.1, loopback only)
-//   HTTP_SECRET — legacy global secret, accepted as host-level during migration
+//   HTTP_PORT  : port to listen on (default: 3000)
+//   HTTP_BIND  : interface to bind (default: 127.0.0.1, loopback only)
+//   HTTP_SECRET: legacy global secret, accepted as host-level during migration
 //
 // Auth: every request carries x-secret, the per-session host token minted at
 // /session start (see utils/sessionAuth.js). It opens every endpoint. Clients
 // never call the bot: player actions relay through the host.
 //
 // Endpoints:
-//   POST /radio-change   — move a crew member's Discord VC based on train number
-//   GET  /radio-channels — the crew voice channel list
-//   POST /update-crew    — re-assign a crew member to a different train (in-game /setcrew)
-//   POST /stats-push     — session stats from the host
-//   POST /mod-sync       — (beta) the host's scanned mod list
+//   POST /radio-change  : move a crew member's Discord VC based on train number
+//   GET  /radio-channels: the crew voice channel list
+//   POST /update-crew   : re-assign a crew member to a different train (in-game /setcrew)
+//   POST /stats-push    : session stats from the host
+//   POST /mod-sync      : (beta) the host's scanned mod list
 //   POST /defect-alert   (shelved) acks and drops stray posts
-//   GET  /ping           — health check
+//   GET  /ping          : health check
 
 const express = require('express');
 const storage = require('./database/storage');
@@ -52,7 +52,7 @@ module.exports = function startServer(client) {
 
         const channelId = process.env.STEAM_LINK_CHANNEL_ID;
         if (!channelId) {
-            console.log(`[SteamLink] Unlinked Steam ${steamId} (${steamName}) — set STEAM_LINK_CHANNEL_ID in .env to enable auto-prompts`);
+            console.log(`[SteamLink] Unlinked Steam ${steamId} (${steamName}): set STEAM_LINK_CHANNEL_ID in .env to enable auto-prompts`);
             return;
         }
         const channel = guild.channels.cache.get(channelId);
@@ -65,7 +65,7 @@ module.exports = function startServer(client) {
             .setColor(0xF0A500)
             .setDescription(
                 'A player just boarded their loco but hasn\'t linked their Discord account yet.\n\n' +
-                '**If this is you, click the button below — you\'ll never need to again.**'
+                '**If this is you, click the button below: you\'ll never need to again.**'
             )
             .addFields(
                 { name: 'Steam Name', value: steamName || 'Unknown', inline: true },
@@ -75,7 +75,7 @@ module.exports = function startServer(client) {
             .setTimestamp();
 
         // Encode train + loco in the button ID so the handler has it at click time.
-        // Strip colons (our delimiter) from values as a safety measure — none of these
+        // Strip colons (the delimiter) from values as a safety measure: none of these
         // fields should ever contain one, but better safe than a broken split.
         const safeId    = steamId.replace(/:/g, '');
         const safeTrain = (trainNumber || '').replace(/:/g, '');
@@ -173,10 +173,10 @@ module.exports = function startServer(client) {
                             console.log(`[Radio] Steam ${steamId}: member not found in guild`);
                             note('no_member');
                         } else if (!member.voice?.channel) {
-                            console.log(`[Radio] ${member.displayName}: not in a voice channel — skipped`);
+                            console.log(`[Radio] ${member.displayName}: not in a voice channel: skipped`);
                             note('not_in_voice');
                         } else if (member.voice.channel.id === vcId) {
-                            console.log(`[Radio] ${member.displayName}: already in target channel — skipped`);
+                            console.log(`[Radio] ${member.displayName}: already in target channel: skipped`);
                             note('already_there');
                         } else {
                             await member.voice.setChannel(vcId).catch(err =>
@@ -185,9 +185,9 @@ module.exports = function startServer(client) {
                             console.log(`[Radio] Moved ${member.displayName} (steam ${steamId}) → ${vcId}`);
                             note('moved');
                         }
-                        continue; // steam link found — don't fall through to train number
+                        continue; // steam link found: don't fall through to train number
                     }
-                    console.log(`[Radio] Steam ${steamId}: not linked yet — falling back to train number`);
+                    console.log(`[Radio] Steam ${steamId}: not linked yet: falling back to train number`);
                     note('not_linked');
                 }
 
@@ -207,12 +207,12 @@ module.exports = function startServer(client) {
                         continue;
                     }
                     if (!member.voice?.channel) {
-                        console.log(`[Radio] ${c.preferredName}: not in a voice channel — skipped`);
+                        console.log(`[Radio] ${c.preferredName}: not in a voice channel: skipped`);
                         note('not_in_voice');
                         continue;
                     }
                     if (member.voice.channel.id === vcId) {
-                        console.log(`[Radio] ${c.preferredName}: already in target channel — skipped`);
+                        console.log(`[Radio] ${c.preferredName}: already in target channel: skipped`);
                         note('already_there');
                         continue;
                     }
@@ -256,9 +256,7 @@ module.exports = function startServer(client) {
     });
 
     // ── POST /defect-alert ────────────────────────────────────────────────────
-    // SHELVED: defect detection was scrapped, and the voice alerts that announced
-    // defects are gone too. The mod no longer sends these. Ack and drop any stray
-    // or forged POST. The old body is in git history.
+    // Defect detection is shelved. Ack and drop any stray or forged POST.
     app.post('/defect-alert', (req, res) => res.json({ ok: true, shelved: true }));
 
     // ── POST /update-crew ─────────────────────────────────────────────────────
@@ -268,9 +266,9 @@ module.exports = function startServer(client) {
     // Resolution order:
     //   1. steamId linked + existing crew record → update train number by discordId
     //   2. steamId linked + NO crew record + player in crew VC → auto-register them
-    //      (sends a DM to confirm — zero commands needed for first-time setup)
+    //      (sends a DM to confirm: zero commands needed for first-time setup)
     //   3. steamId provided + NOT linked → post "Is this you?" prompt, fall through
-    //   4. fromTrainNumber lookup (original behaviour — final fallback)
+    //   4. fromTrainNumber lookup (original behaviour: final fallback)
     //
     // fromTrainNumber is optional when steamId resolves the player directly.
     app.post('/update-crew', async (req, res) => {
@@ -281,7 +279,7 @@ module.exports = function startServer(client) {
 
         let updatedRow;
         let resolvedByLink  = false;
-        let autoRegistered  = false;  // true only when we created a brand-new crew record
+        let autoRegistered  = false;  // true only when a brand-new crew record was created
         let autoMember      = null;   // resolved Discord member, used for DM after res.json
 
         // ── 1 & 2. Steam link resolution ─────────────────────────────────────
@@ -297,7 +295,7 @@ module.exports = function startServer(client) {
                     `).get(link.discordId);
 
                     if (existing) {
-                        // ── 1. Already registered — update train/loco only ────
+                        // ── 1. Already registered: update train/loco only ────
                         // If they were a Controller but are now boarding a loco, flip them
                         // to Road Crew automatically so hours track correctly.
                         db.prepare(`
@@ -318,13 +316,13 @@ module.exports = function startServer(client) {
                         console.log(`[CrewUpdate] Steam-linked update: ${existing.train_number || '?'} → ${toTrainNumber}${locoTag} (${link.discordId})`);
 
                     } else {
-                        // ── 2. No record yet — auto-register if in crew VC ────
+                        // ── 2. No record yet: auto-register if in crew VC ────
                         for (const [, guild] of client.guilds.cache) {
                             const member = await guild.members.fetch(link.discordId).catch(() => null);
                             if (!member) continue;
 
                             if (member.voice?.channel?.parentId !== CREW_VC_CATEGORY_ID) {
-                                console.log(`[CrewUpdate] ${member.displayName}: not in crew VC — skipping auto-register`);
+                                console.log(`[CrewUpdate] ${member.displayName}: not in crew VC: skipping auto-register`);
                                 continue;
                             }
 
@@ -344,14 +342,14 @@ module.exports = function startServer(client) {
                         }
 
                         if (!resolvedByLink)
-                            console.log(`[CrewUpdate] Steam ${steamId}: linked but not in crew VC — skipped auto-register`);
+                            console.log(`[CrewUpdate] Steam ${steamId}: linked but not in crew VC: skipped auto-register`);
                     }
                 } catch (err) {
                     console.error('[CrewUpdate] Steam-link resolution error:', err.message);
                 }
 
             } else {
-                // Not linked — fire the "Is this you?" prompt in all guilds
+                // Not linked: fire the "Is this you?" prompt in all guilds
                 for (const [, guild] of client.guilds.cache) {
                     postLinkPrompt(guild, String(steamId), steamName || 'Unknown', toTrainNumber, locoType)
                         .catch(err => console.error('[SteamLink] postLinkPrompt error:', err.message));
@@ -362,7 +360,7 @@ module.exports = function startServer(client) {
         // ── 3. Fallback: fromTrainNumber lookup ───────────────────────────────
         if (!resolvedByLink) {
             if (!fromTrainNumber) {
-                // steamId was provided but didn't resolve (unlinked / not in VC) — that's ok
+                // steamId was provided but didn't resolve (unlinked / not in VC): that's ok
                 if (steamId) return res.json({ ok: true, updated: 0, note: 'Steam ID not linked yet' });
                 return res.status(400).json({ error: 'Missing fromTrainNumber' });
             }
@@ -408,7 +406,7 @@ module.exports = function startServer(client) {
         console.log(`[CrewUpdate] ${fromTrainNumber || '?'} → ${toTrainNumber}${locoTag}`);
         res.json({ ok: true });
 
-        // ── Channel confirmation — only on first-time auto-registration ─────
+        // ── Channel confirmation: only on first-time auto-registration ─────
         // Posts to STEAM_LINK_CHANNEL_ID (same channel as the link prompt) so
         // the player sees it without needing DMs open.
         if (autoRegistered && autoMember) {
@@ -429,7 +427,7 @@ module.exports = function startServer(client) {
         }
 
         // ── Post-response: sync nickname, crew VC name, enroll in hours, and train board ─
-        // These run after the HTTP response is sent — failures are non-fatal.
+        // These run after the HTTP response is sent: failures are non-fatal.
         // Every crew member on toTrainNumber is visited so their crew VC picks up the
         // train number, but only the player whose row changed (updatedRow) is renamed
         // and enrolled.
@@ -464,7 +462,7 @@ module.exports = function startServer(client) {
                         }
                     }
 
-                    // Enroll in session hour tracking — mirrors enrollIfSessionActive in setcrew.js.
+                    // Enroll in session hour tracking: mirrors enrollIfSessionActive in setcrew.js.
                     // Without this, players who registered via the in-game radio instead of /setcrew
                     // were never added to session_crew and never had their hours clock started.
                     // Changer only: crewmates opted in through their own /setcrew or radio
@@ -517,7 +515,7 @@ module.exports = function startServer(client) {
                 if (!trainNumber || !carMiles || carMiles <= 0) continue;
                 const reg = storage.getRegistrationByTrainNumber(String(trainNumber));
                 if (!reg) {
-                    console.log(`[StatsPush] No registration for train ${trainNumber} — skipped`);
+                    console.log(`[StatsPush] No registration for train ${trainNumber}: skipped`);
                     continue;
                 }
                 storage.addCarMiles(session.id, reg.userId, carMiles);

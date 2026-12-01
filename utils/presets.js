@@ -1,7 +1,7 @@
 // utils/presets.js
 // Mod preset helpers. Each preset holds a full, independent snapshot of the mod
 // list (per-preset versions/links/notes). The live `mods` table mirrors the
-// active preset. See grdn-bot issue #7.
+// active preset.
 
 const db = require('../database/db');
 

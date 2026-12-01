@@ -36,7 +36,7 @@ const VOICE_SETS = fs.readdirSync(VOICES_DIR)
     .filter(name => fs.existsSync(path.join(VOICES_DIR, name, 'contact_dispatch.wav')));
 
 if (VOICE_SETS.length === 0)
-    console.error('[VoiceAlert] No voice sets found — check audio/clips/ subfolders.');
+    console.error('[VoiceAlert] No voice sets found: check audio/clips/ subfolders.');
 else
     console.log(`[VoiceAlert] Voice sets loaded: ${VOICE_SETS.join(', ')}`);
 
@@ -59,7 +59,7 @@ function callSequence(trainNumber) {
 // ── Pure-JS WAV concat ────────────────────────────────────────────────────────
 // Scans RIFF chunks to extract fmt + data, trims per-clip silence, verifies
 // all clips share the same format, then concatenates with a single new header.
-// No process spawn, no temp files — typically completes in < 5 ms.
+// No process spawn, no temp files: typically completes in < 5 ms.
 
 // How much trailing audio to keep after the last non-silent sample.
 // Real detectors let each word decay naturally before the next starts.
@@ -148,7 +148,7 @@ function concatWavs(buffers) {
             fmt.numChannels   !== ref.numChannels   ||
             fmt.sampleRate    !== ref.sampleRate    ||
             fmt.bitsPerSample !== ref.bitsPerSample) {
-            throw new Error('Clip format mismatch — cannot fast-concat');
+            throw new Error('Clip format mismatch: cannot fast-concat');
         }
     }
     const chunks    = parsed.map(p => trimSilence(p.data, ref));
@@ -172,15 +172,15 @@ async function stitchClips(clipNames, clipsDir) {
     // Single-clip shortcut
     if (buffers.length === 1) return buffers[0];
 
-    // Fast path — pure JS, no ffmpeg spawn
+    // Fast path: pure JS, no ffmpeg spawn
     try {
         return concatWavs(buffers);
     } catch (e) {
         console.warn('[VoiceAlert] Fast WAV concat failed, falling back to ffmpeg:', e.message);
     }
 
-    // Slow path — ffmpeg (handles clips with different sample rates / formats)
-    // Write to a temp file instead of piping to stdout — avoids Windows pipe issues.
+    // Slow path: ffmpeg (handles clips with different sample rates / formats)
+    // Write to a temp file instead of piping to stdout: avoids Windows pipe issues.
     const tmpFile = path.join(os.tmpdir(), `grdn_${crypto.randomBytes(8).toString('hex')}.wav`);
 
     return new Promise((resolve, reject) => {
@@ -225,10 +225,10 @@ async function playInChannel(voiceChannel, clipNames, clipsDir = pickVoiceDir())
         adapterCreator: voiceChannel.guild.voiceAdapterCreator,
         selfDeaf:       false,
         selfMute:       false,
-        debug:          true,   // enables the 'debug' event so we can diagnose failures
+        debug:          true,   // enables the 'debug' event to diagnose failures
     });
 
-    // Collect state transitions and debug output so we can diagnose failures
+    // Collect state transitions and debug output to diagnose failures
     const stateLog  = [];
     const debugLog  = [];
     connection.on('stateChange', (oldState, newState) => {
@@ -241,12 +241,12 @@ async function playInChannel(voiceChannel, clipNames, clipsDir = pickVoiceDir())
     connection.on('debug',  (msg) => debugLog.push(msg));
     connection.on('error',  (err) => debugLog.push(`[error] ${err.message}`));
 
-    // Kick off clip stitching immediately — runs in parallel with VC setup.
+    // Kick off clip stitching immediately: runs in parallel with VC setup.
     // By the time the voice connection is Ready the audio is almost always done.
     const stitchPromise = stitchClips(clipNames, clipsDir);
 
     try {
-        // Step 1 — wait for voice connection to be ready
+        // Step 1: wait for voice connection to be ready
         await entersState(connection, VoiceConnectionStatus.Ready, CONNECT_TIMEOUT_MS)
             .catch(err => {
                 const tail = debugLog.slice(-20).join('\n');
@@ -257,11 +257,11 @@ async function playInChannel(voiceChannel, clipNames, clipsDir = pickVoiceDir())
                 );
             });
 
-        // Step 2 — clips are stitched in parallel; await the result here
+        // Step 2: clips are stitched in parallel; await the result here
         const audioBuffer = await stitchPromise
             .catch(err => { throw new Error(`STEP2_STITCH: ${err.message}`); });
 
-        // Step 3 — create audio resource and player
+        // Step 3: create audio resource and player
         const player   = createAudioPlayer();
         const resource = createAudioResource(Readable.from(audioBuffer));
 
@@ -270,7 +270,7 @@ async function playInChannel(voiceChannel, clipNames, clipsDir = pickVoiceDir())
         connection.subscribe(player);
         player.play(resource);
 
-        // Step 4 — wait for playback to finish
+        // Step 4: wait for playback to finish
         await entersState(player, AudioPlayerStatus.Idle, PLAYBACK_TIMEOUT_MS)
             .catch(err => { throw new Error(`STEP4_PLAYBACK: ${err.message}`); });
 

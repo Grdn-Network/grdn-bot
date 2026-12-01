@@ -1,6 +1,6 @@
 // buttons/startop.js
 // "Start Operation" button on the dispatch embed. Confirms opening an official
-// ops session. Unofficial and stress test were retired in #39.
+// ops session. Only the official session type exists.
 
 const { ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
 const { hasAnyRole } = require('../utils/permissions');

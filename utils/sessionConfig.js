@@ -6,9 +6,9 @@
 // never polls for any of it.
 //
 // What a host is sent:
-//   botUrl       — BOT_PUBLIC_URL, where the mod sends its own requests
-//   secret       — the host token. Opens every endpoint. Stays on the host.
-//   channels     — the crew voice channels, in Discord order
+//   botUrl      : BOT_PUBLIC_URL, where the mod sends its own requests
+//   secret      : the host token. Opens every endpoint. Stays on the host.
+//   channels    : the crew voice channels, in Discord order
 //
 // When:
 //   /session start            forced, with a freshly minted token
@@ -66,7 +66,7 @@ async function pushSessionConfig(guild, { force = false, mint = false, reason = 
 
     const botUrl = process.env.BOT_PUBLIC_URL || '';
     if (!botUrl) {
-        console.warn('[SessionConfig] BOT_PUBLIC_URL not set in .env — host will fall back to connect.cfg');
+        console.warn('[SessionConfig] BOT_PUBLIC_URL not set in .env: host will fall back to connect.cfg');
         return { pushed: false, skipped: 'BOT_PUBLIC_URL unset' };
     }
 
@@ -108,7 +108,7 @@ async function pushSessionConfig(guild, { force = false, mint = false, reason = 
         }
 
         lastPushed.set(connectUrl, stamp);
-        console.log(`[SessionConfig] Pushed to host — ${channels.length} channel(s)${why}`);
+        console.log(`[SessionConfig] Pushed to host: ${channels.length} channel(s)${why}`);
         return { pushed: true };
     } catch (err) {
         // Unknown host state. Drop the fingerprint so the next attempt pushes rather
