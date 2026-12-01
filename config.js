@@ -74,9 +74,6 @@ module.exports = {
     MOD_SYNC_BETA: process.env.MOD_SYNC_BETA === 'true',
     SYNC_PRESET_NAME: 'Auto Sync',
 
-    // Ops channels open on /session start and close on end. 'lock' = visible but no
-    // send/connect; 'hide' also denies view.
-    OPS_CLOSED_MODE: 'lock',
     // Announcement ids; each has an .env override to point at a test channel/role.
     OPS_ANNOUNCE_CHANNEL_ID: process.env.OPS_ANNOUNCE_CHANNEL_ID || '1474625152594612376', // #dvmp-announcements
     DV_NOTIFIED_ROLE_ID:     process.env.DV_NOTIFIED_ROLE_ID     || '1476416405715816489', // @dv notified (default ops)

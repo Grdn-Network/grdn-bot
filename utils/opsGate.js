@@ -7,7 +7,7 @@
 const { ChannelType } = require('discord.js');
 const storage = require('../database/storage');
 const {
-    OPS_CHAT_CHANNEL_ID, OPS_CATEGORY_ID, OPS_CLOSED_MODE,
+    OPS_CHAT_CHANNEL_ID, OPS_CATEGORY_ID,
     ADMIN_ROLE, DVMP_COMMAND_ROLE, HOST_ROLE,
 } = require('../config');
 
@@ -17,15 +17,14 @@ const STATE_TO_VALUE = { allow: true, deny: false, neutral: null };
 // Posted in #ops-chat on close, deleted on open. No emoji, no mentions.
 const LOCK_NOTICE =
     'Valley Comms are offline while no operation is running.\n' +
-    'These channels are kept clear for live ops.';
+    'The voice channels are hidden until the next op starts, to keep the channel list tidy.';
 
-// Permission keys gated per channel type. 'hide' also pulls view.
-function gatedKeys(channel, hide) {
-    const keys = channel.type === ChannelType.GuildVoice
-        ? ['Connect', 'SendMessages']
+// Permission keys gated per channel type: the ops voice channels are hidden and locked,
+// while #ops-chat keeps view so the lock notice stays readable.
+function gatedKeys(channel) {
+    return channel.type === ChannelType.GuildVoice
+        ? ['ViewChannel', 'Connect', 'SendMessages']
         : ['SendMessages', 'SendMessagesInThreads', 'CreatePublicThreads', 'CreatePrivateThreads'];
-    if (hide) keys.push('ViewChannel');
-    return keys;
 }
 
 // #ops-chat plus the voice channels under the ops category.
@@ -91,7 +90,12 @@ async function postLockNotice(guild) {
         const existingId = storage.getOpsLockNoticeId(guild.id);
         if (existingId) {
             const found = await channel.messages.fetch(existingId).catch(() => null);
-            if (found) return;
+            if (found) {
+                if (found.content !== LOCK_NOTICE) {
+                    await found.edit({ content: LOCK_NOTICE, allowedMentions: { parse: [] } });
+                }
+                return;
+            }
         }
         const msg = await channel.send({ content: LOCK_NOTICE, allowedMentions: { parse: [] } });
         storage.setOpsLockNoticeId(guild.id, msg.id);
@@ -118,17 +122,16 @@ async function removeLockNotice(guild) {
 // the notice every call so a hand-deleted one is restored.
 async function closeOpsChannels(guild) {
     if (!storage.getOpsGateSnapshot(guild.id)) {
-        const hide = OPS_CLOSED_MODE === 'hide';
         const botId = guild.client.user?.id;
         const channels = opsChannels(guild);
 
         // Snapshot and persist before mutating, so a crash mid-close can still be undone.
         const snapshot = {};
-        for (const ch of channels) snapshot[ch.id] = snapshotChannel(ch, gatedKeys(ch, hide), guild, botId);
+        for (const ch of channels) snapshot[ch.id] = snapshotChannel(ch, gatedKeys(ch), guild, botId);
         storage.setOpsGateSnapshot(guild.id, snapshot);
 
         for (const ch of channels) {
-            const keys = gatedKeys(ch, hide);
+            const keys = gatedKeys(ch);
             const grantIds = new Set([...STAFF_ROLES, botId].filter(Boolean));
             try {
                 // Every recorded overwrite: staff and the bot are allowed the gated keys,
