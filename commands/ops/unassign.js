@@ -5,12 +5,11 @@ const { SlashCommandBuilder } = require('discord.js');
 const storage = require('../../database/storage');
 const { hasAnyRole } = require('../../utils/permissions');
 const { updateTrainBoard } = require('../../utils/trainBoard');
-const { STAFF_COMMAND_PERMISSIONS, STAFF_ROLES, TRAIN_BOARD_CHANNEL_ID } = require('../../config');
+const { STAFF_ROLES, TRAIN_BOARD_CHANNEL_ID } = require('../../config');
 
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('unassign')
-        .setDefaultMemberPermissions(STAFF_COMMAND_PERMISSIONS)
         .setDescription('Clear the assignment for a train. (Staff only)')
         .addStringOption(opt =>
             opt.setName('train')

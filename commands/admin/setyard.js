@@ -1,11 +1,10 @@
 // commands/admin/setyard.js
 const { SlashCommandBuilder } = require('discord.js');
-const { STAFF_COMMAND_PERMISSIONS, STAFF_ROLES, YARD_CHANNEL_ID } = require('../../config');
+const { STAFF_ROLES, YARD_CHANNEL_ID } = require('../../config');
 
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('setyard')
-        .setDefaultMemberPermissions(STAFF_COMMAND_PERMISSIONS)
         .setDescription('Set the yard name for the yard channel.')
         .addStringOption(opt =>
             opt.setName('name')

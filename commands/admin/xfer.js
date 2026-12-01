@@ -6,12 +6,11 @@ const {
     ButtonBuilder,
     ButtonStyle
 } = require('discord.js');
-const { STAFF_COMMAND_PERMISSIONS, XFER_ROLES } = require('../../config');
+const { XFER_ROLES } = require('../../config');
 
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('xfer')
-        .setDefaultMemberPermissions(STAFF_COMMAND_PERMISSIONS)
         .setDescription('Request a communications transfer.')
         .addUserOption(option =>
             option.setName('receiver')

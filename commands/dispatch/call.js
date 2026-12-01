@@ -11,7 +11,7 @@
 
 const { SlashCommandBuilder } = require('discord.js');
 const { hasAnyRole }  = require('../../utils/permissions');
-const { STAFF_COMMAND_PERMISSIONS, STAFF_ROLES } = require('../../config');
+const { STAFF_ROLES } = require('../../config');
 const storage = require('../../database/storage');
 
 // voiceAlert is optional — if @discordjs/voice isn't installed the text ping
@@ -26,7 +26,6 @@ try {
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('call')
-        .setDefaultMemberPermissions(STAFF_COMMAND_PERMISSIONS)
         .setDescription('Page a train crew to contact dispatch.')
         .addStringOption(opt =>
             opt.setName('train')
