@@ -1,6 +1,6 @@
 const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
 const { hasAnyRole } = require('../../utils/permissions');
-const { ADMIN_ROLE } = require('../../config');
+const { STAFF_COMMAND_PERMISSIONS, ADMIN_ROLE } = require('../../config');
 
 const LOGO = "https://raw.githubusercontent.com/Grdn-Network/grdn-bot/main/assets/logo.png";
 
@@ -20,6 +20,7 @@ const RULES_TEXT = [
 module.exports = {
     data: new SlashCommandBuilder()
         .setName("rules")
+        .setDefaultMemberPermissions(STAFF_COMMAND_PERMISSIONS)
         .setDescription("Post the GRDN Ops rules using a webhook embed"),
 
     async execute(interaction) {
