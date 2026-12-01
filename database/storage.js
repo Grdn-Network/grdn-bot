@@ -181,6 +181,16 @@ db.prepare(`
     )
 `).run();
 
+// The #ops-chat lock notice: the id of the "comms offline" message posted when the
+// gate closes, so opening can delete it and a repeat close can tell it is already up.
+db.prepare(`
+    CREATE TABLE IF NOT EXISTS ops_lock_notice (
+        guild_id   TEXT PRIMARY KEY,
+        message_id TEXT NOT NULL,
+        created_at INTEGER NOT NULL
+    )
+`).run();
+
 // Event ping roles: maps a scheduled-event id to the role pinged for that event.
 // Several events (a recurring one, or same-title one-offs) can map to one role.
 db.prepare(`
@@ -450,6 +460,23 @@ function clearOpsGateSnapshot(guildId) {
     db.prepare(`DELETE FROM ops_gate_snapshot WHERE guild_id = ?`).run(guildId);
 }
 
+function getOpsLockNoticeId(guildId) {
+    const row = db.prepare(`SELECT message_id FROM ops_lock_notice WHERE guild_id = ?`).get(guildId);
+    return row ? row.message_id : null;
+}
+
+function setOpsLockNoticeId(guildId, messageId) {
+    db.prepare(`
+        INSERT INTO ops_lock_notice (guild_id, message_id, created_at)
+        VALUES (?, ?, ?)
+        ON CONFLICT(guild_id) DO UPDATE SET message_id = excluded.message_id, created_at = excluded.created_at
+    `).run(guildId, messageId, Date.now());
+}
+
+function clearOpsLockNotice(guildId) {
+    db.prepare(`DELETE FROM ops_lock_notice WHERE guild_id = ?`).run(guildId);
+}
+
 // ===============================
 // EVENT PING ROLES
 // ===============================
@@ -478,6 +505,11 @@ function bindEventRole(eventId, roleId, roleName) {
 
 function allEventRoleBindings() {
     return db.prepare(`SELECT event_id, role_id, role_name FROM event_roles`).all();
+}
+
+// Remove a single event's binding row (event ended, was deleted, or no longer exists).
+function deleteEventRole(eventId) {
+    db.prepare(`DELETE FROM event_roles WHERE event_id = ?`).run(eventId);
 }
 
 function isTitlePrompted(title) {
@@ -972,10 +1004,14 @@ module.exports = {
     getOpsGateSnapshot,
     setOpsGateSnapshot,
     clearOpsGateSnapshot,
+    getOpsLockNoticeId,
+    setOpsLockNoticeId,
+    clearOpsLockNotice,
     getEventRole,
     getEventRoleByName,
     bindEventRole,
     allEventRoleBindings,
+    deleteEventRole,
     isTitlePrompted,
     markTitlePrompted,
     clearTitlePrompted,
