@@ -26,7 +26,6 @@ module.exports = {
         const isStaff        = STAFF_ROLES.some(r => interaction.member.roles.cache.has(r));
         const requestedTrain = interaction.options.getString('train');
 
-        // ── Resolve train number ──────────────────────────────────────────────
         let train;
         if (isStaff) {
             if (!requestedTrain)
@@ -47,10 +46,8 @@ module.exports = {
             train = crew.trainNumber;
         }
 
-        // ── Pre-fill from existing assignment ─────────────────────────────────
         const existing = storage.getAssignmentByTrain(guildId, train) || {};
 
-        // ── Build modal ───────────────────────────────────────────────────────
         const modal = new ModalBuilder()
             .setCustomId(`assign_modal:${guildId}:${train}`)
             .setTitle(`Train ${train}: Assignment`);

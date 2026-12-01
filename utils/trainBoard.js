@@ -1,7 +1,6 @@
 // utils/trainBoard.js
-// Builds and maintains the sticky Train Board embed.
-// When an ops session is active and GRDNConnect is reachable, loco→job data
-// is pulled live from the game. Falls back to manual /assign entries otherwise.
+// Builds and maintains the sticky Train Board embed: live loco->job data from GRDNConnect
+// during an active op, falling back to manual /assign entries.
 
 const { ChannelType } = require('discord.js');
 const fetch = require('node-fetch');
@@ -10,11 +9,8 @@ const { cfAccessHeaders } = require('./hostConnect');
 
 const LOCO_FETCH_TIMEOUT_MS = 2000;
 
-// ==== LINE FORMATTER ====
 
-// Builds a single train board line:
-//   <loco> | Harbor → Steel Mill (A2) | HB-SU-27
-// loco is already markdown-formatted (bold or italic) by the caller.
+// One board line "<loco> | <route> | <job>"; loco is pre-formatted by the caller.
 function formatLine(loco, dep, des, trk, job) {
   const d  = v => v && v !== '—' ? v : null;
   const depStr = d(dep);
@@ -31,24 +27,12 @@ function formatLine(loco, dep, des, trk, job) {
   return `${loco} | ${route} | ${jobStr}`;
 }
 
-// ==== LIVE LOCO DATA ====
 
 function normalizeLoco(id) {
   return String(id ?? '').toLowerCase().trim();
 }
 
-/**
- * Formats a loco display ID for the train board.
- * Strips the generic "L-" prefix from the game ID and replaces it with the
- * actual type designator when available.
- *
- * Examples:
- *   "L-034" + "LocoDE2"  → "DE2-034"
- *   "L-034" + null       → "034"
- *   "DE2-034" + "LocoDE2"→ "DE2-034"  (already formatted)
- */
-// Maps DV's internal TrainCarType enum names → GRDN designators.
-// Confirmed against Assembly-CSharp.dll TrainCarType enum reflection.
+// DV TrainCarType enum names -> GRDN designators (confirmed against the game's enum).
 const DV_LOCO_TYPE_MAP = {
     // DE2 (Shunter)
     'shunter':          'DE2',   // LocoShunter: pre-1.0 enum name
@@ -112,16 +96,6 @@ function formatLocoId(locoId, locoType) {
   return numPart;
 }
 
-/**
- * Tries to match a crew member's train number (+ optional loco type) to a loco
- * returned by GRDNConnect.
- *
- * Priority:
- *   1. Exact key match on full normalised ID
- *   2. If locoType is set: find a loco whose game ID or locoType field contains
- *      the type string AND whose ID ends with the train number
- *   3. Number-only suffix fuzzy match (fallback: e.g. "001" → "de2 001")
- */
 function findLoco(locoMap, trainNumber, locoType) {
   if (!locoMap || !locoMap.size) return null;
   const normNum  = normalizeLoco(trainNumber);
@@ -148,10 +122,6 @@ function findLoco(locoMap, trainNumber, locoType) {
   return null;
 }
 
-/**
- * Fetches /locos from GRDNConnect and returns a Map<normalizedLocoId, locoData>.
- * Returns null if there's no DV URL, no active session, or the fetch fails.
- */
 async function fetchLocoMap(guildId) {
   try {
     const dvUrl = storage.getDvBaseUrl();
@@ -189,7 +159,6 @@ async function fetchLocoMap(guildId) {
   }
 }
 
-// ==== TRAIN BOARD UPDATE ====
 
 async function updateTrainBoard(client, guildId, channelId) {
   const guild   = await client.guilds.fetch(guildId);

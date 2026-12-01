@@ -43,7 +43,6 @@ module.exports = {
         const operational = h.road_crew + h.dispatch + h.shunting;
         const grandTotal  = operational + h.bonus;
 
-        // ─── hours table ───────────────────────────────────────────────────────
         // Monospaced: label (12) | time (7 right-aligned) | pct (6)
         const L = 12, T = 7;
         const row = (label, mins) =>
@@ -60,7 +59,6 @@ module.exports = {
 
         const hoursBlock = '```\n' + hoursLines.join('\n') + '\n```';
 
-        // ─── career stats ──────────────────────────────────────────────────────
         const hasMiles = lifetime && (lifetime.car_miles || 0) > 0;
         const hasJobs  = lifetime && (lifetime.jobs_completed || 0) > 0;
         const hasStats = hasMiles || hasJobs;

@@ -5,7 +5,6 @@
 const dgram   = require('dgram');
 const crypto  = require('crypto');
 
-// ── DNS test (sends a real query, expects a real response) ───────────────────
 function testDNS(host, port, label) {
     return new Promise((resolve) => {
         const socket = dgram.createSocket('udp4');
@@ -24,7 +23,6 @@ function testDNS(host, port, label) {
     });
 }
 
-// ── STUN test (RFC 5389 Binding Request: expects a Binding Response) ────────
 // STUN servers reply with your external IP, proving 2-way UDP on that port.
 function testSTUN(host, port, label) {
     return new Promise((resolve) => {

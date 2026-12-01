@@ -1,24 +1,7 @@
 // server.js
-// Express HTTP server: receives pushes from GRDNConnect instances.
-// Runs alongside the Discord bot in index.js.
-//
-// Environment variables:
-//   HTTP_PORT  : port to listen on (default: 3000)
-//   HTTP_BIND  : interface to bind (default: 127.0.0.1, loopback only)
-//   HTTP_SECRET: legacy global secret, accepted as host-level during migration
-//
-// Auth: every request carries x-secret, the per-session host token minted at
-// /session start (see utils/sessionAuth.js). It opens every endpoint. Clients
-// never call the bot: player actions relay through the host.
-//
-// Endpoints:
-//   POST /radio-change  : move a crew member's Discord VC based on train number
-//   GET  /radio-channels: the crew voice channel list
-//   POST /update-crew   : re-assign a crew member to a different train (in-game /setcrew)
-//   POST /stats-push    : session stats from the host
-//   POST /mod-sync      : (beta) the host's scanned mod list
-//   POST /defect-alert   (shelved) acks and drops stray posts
-//   GET  /ping          : health check
+// Express HTTP server for GRDNConnect host pushes, alongside the Discord bot. Every
+// request carries x-secret, the per-session host token (utils/sessionAuth.js); clients
+// never call the bot directly, they relay through the host.
 
 const express = require('express');
 const storage = require('./database/storage');
@@ -38,10 +21,9 @@ module.exports = function startServer(client) {
     const PORT   = process.env.HTTP_PORT   || 3000;
     const SECRET = process.env.HTTP_SECRET || '';
 
-    // ── Steam link prompt dedup ───────────────────────────────────────────────
-    // Prevents re-posting the "Is this you?" embed for the same Steam ID within
-    // 5 minutes (e.g. if the player boards multiple locos before clicking).
-    const pendingLinkPrompts = new Map(); // steamId → timestamp (ms)
+    // Dedup the "Is this you?" prompt per Steam id for 5 minutes, so boarding several
+    // locos does not spam it.
+    const pendingLinkPrompts = new Map(); // steamId -> timestamp (ms)
     const LINK_PROMPT_COOLDOWN = 5 * 60 * 1000;
 
     async function postLinkPrompt(guild, steamId, steamName, trainNumber, locoType) {
@@ -75,8 +57,7 @@ module.exports = function startServer(client) {
             .setTimestamp();
 
         // Encode train + loco in the button ID so the handler has it at click time.
-        // Strip colons (the delimiter) from values as a safety measure: none of these
-        // fields should ever contain one, but better safe than a broken split.
+        // Strip colons (the split delimiter): these fields should never contain one.
         const safeId    = steamId.replace(/:/g, '');
         const safeTrain = (trainNumber || '').replace(/:/g, '');
         const safeLoco  = (locoType    || '').replace(/:/g, '');
@@ -94,16 +75,11 @@ module.exports = function startServer(client) {
 
     app.use(express.json());
 
-    // ── Auth middleware ───────────────────────────────────────────────────────
-    // Every valid x-secret is the host token (or the legacy HTTP_SECRET during
-    // migration), which opens every endpoint.
+    // Auth: x-secret is the per-session host token, or the legacy HTTP_SECRET during
+    // migration. TODO(1.0): drop the HTTP_SECRET branch once every host runs a token build.
     app.use((req, res, next) => {
         const provided = req.headers['x-secret'];
 
-        // Preferred: a live per-session token (minted at /session start). During
-        // migration also accept the global HTTP_SECRET so already-deployed mods
-        // keep working, treating it as host-level. TODO(1.0): drop the HTTP_SECRET
-        // branch once every host runs a build that uses session tokens.
         const role = sessionAuth.roleOf(provided)
             ?? ((SECRET && provided === SECRET) ? 'host' : null);
 
@@ -116,10 +92,8 @@ module.exports = function startServer(client) {
         next();
     });
 
-    // ── POST /mod-sync (BETA) ──────────────────────────────────────────────────
-    // Body: { mods: [{ id, name?, version?, url?, category? }] }
-    // GRDNConnect posts the host's scanned mod list; the bot fills the Auto Sync
-    // preset. Gated by MOD_SYNC_BETA so it stays a no-op until the beta is on.
+    // Host posts its scanned mod list { mods: [...] } to fill the Auto Sync preset.
+    // Gated by MOD_SYNC_BETA.
     app.post('/mod-sync', (req, res) => {
         if (!MOD_SYNC_BETA) return res.status(503).json({ ok: false, status: 'beta_disabled' });
         try {
@@ -127,9 +101,8 @@ module.exports = function startServer(client) {
             if (!Array.isArray(mods)) return res.status(400).json({ ok: false, status: 'bad_request' });
             const summary = applyScan(mods);
             console.log(`[ModSync] Applied scan: ${summary.total} mod(s) ${JSON.stringify(summary.counts)}${summary.skipped ? `, ${summary.skipped} skipped` : ''}`);
-            // Auto Sync is active, so the scan changed the live mod list. Re-render the
-            // ops embed now; otherwise the Required Mods embed only updates on the next
-            // preset toggle. Fire-and-forget so the response is not blocked.
+            // Auto Sync mirrored the scan to the live list: re-render the ops embed now,
+            // or Required Mods would lag until the next preset toggle.
             if (summary.mirrored) {
                 for (const [, guild] of client.guilds.cache) refreshOpsEmbedForGuild(guild).catch(() => {});
             }
@@ -140,23 +113,16 @@ module.exports = function startServer(client) {
         }
     });
 
-    // ── POST /radio-change ────────────────────────────────────────────────────
-    // Body: { vcId, steamId?, trainNumber? }
-    //
-    // Resolution order:
-    //   1. steamId linked → move that Discord user directly (most accurate,
-    //      works even when the player is not in a loco)
-    //   2. trainNumber → fall back to the existing crew-lookup by train number
-    //
-    // The player does NOT need to be in a loco to switch their own VC.
+    // Move a crew member's VC. Resolve by linked steamId first (works even out of a loco),
+    // else by trainNumber. Body: { vcId, steamId?, trainNumber? }.
     app.post('/radio-change', async (req, res) => {
         const { vcId, steamId, trainNumber } = req.body ?? {};
         if (!vcId || (!steamId && !trainNumber)) {
             return res.status(400).json({ ok: false, status: 'bad_request' });
         }
 
-        // Resolve a single outcome so the in-game radio can show *why* a switch did
-        // or didn't happen, instead of always claiming success. Higher rank wins.
+        // Track one outcome so the radio can show why a switch did or didn't happen.
+        // Higher rank wins.
         let status = 'no_match';
         const rank = { no_match: 0, no_member: 1, not_linked: 2, not_in_voice: 3, already_there: 4, moved: 5 };
         const note = s => { if (rank[s] > rank[status]) status = s; };
@@ -164,7 +130,6 @@ module.exports = function startServer(client) {
         try {
             for (const [, guild] of client.guilds.cache) {
 
-                // ── 1. Steam ID resolution ────────────────────────────────────
                 if (steamId) {
                     const link = storage.getSteamLink(String(steamId));
                     if (link) {
@@ -191,7 +156,6 @@ module.exports = function startServer(client) {
                     note('not_linked');
                 }
 
-                // ── 2. Train number fallback ──────────────────────────────────
                 if (!trainNumber) continue;
 
                 const allCrew = storage.getAllCrew(guild.id);
@@ -233,10 +197,8 @@ module.exports = function startServer(client) {
         res.json({ ok, status });
     });
 
-    // ── GET /radio-channels ───────────────────────────────────────────────────
-    // Returns the current crew voice channels from the bot's guild.
-    // Called by GRDNConnect every 60 s so clients joining after /session start
-    // can self-populate their channel list without a host relay.
+    // Crew voice channels, polled by GRDNConnect every 60s so late-joining clients
+    // self-populate without a host relay.
     app.get('/radio-channels', async (req, res) => {
         try {
             for (const [, guild] of client.guilds.cache) {
@@ -255,22 +217,12 @@ module.exports = function startServer(client) {
         }
     });
 
-    // ── POST /defect-alert ────────────────────────────────────────────────────
     // Defect detection is shelved. Ack and drop any stray or forged POST.
     app.post('/defect-alert', (req, res) => res.json({ ok: true, shelved: true }));
 
-    // ── POST /update-crew ─────────────────────────────────────────────────────
-    // Body: { fromTrainNumber?, toTrainNumber, locoType?, steamId?, steamName? }
-    //
-    // Called by the in-game GRDN Crew CommsRadio mode when a player boards a loco.
-    // Resolution order:
-    //   1. steamId linked + existing crew record → update train number by discordId
-    //   2. steamId linked + NO crew record + player in crew VC → auto-register them
-    //      (sends a DM to confirm: zero commands needed for first-time setup)
-    //   3. steamId provided + NOT linked → post "Is this you?" prompt, fall through
-    //   4. fromTrainNumber lookup (original behaviour: final fallback)
-    //
-    // fromTrainNumber is optional when steamId resolves the player directly.
+    // Player boarded a loco (in-game radio). Resolve by linked steamId: update an existing
+    // record, auto-register if in a crew VC, or prompt "Is this you?" if unlinked; else fall
+    // back to fromTrainNumber. Body: { fromTrainNumber?, toTrainNumber, locoType?, steamId?, steamName? }.
     app.post('/update-crew', async (req, res) => {
         const { fromTrainNumber, toTrainNumber, locoType, steamId, steamName } = req.body ?? {};
         if (!toTrainNumber) {
@@ -282,7 +234,6 @@ module.exports = function startServer(client) {
         let autoRegistered  = false;  // true only when a brand-new crew record was created
         let autoMember      = null;   // resolved Discord member, used for DM after res.json
 
-        // ── 1 & 2. Steam link resolution ─────────────────────────────────────
         if (steamId) {
             const link = storage.getSteamLink(String(steamId));
 
@@ -295,7 +246,6 @@ module.exports = function startServer(client) {
                     `).get(link.discordId);
 
                     if (existing) {
-                        // ── 1. Already registered: update train/loco only ────
                         // If they were a Controller but are now boarding a loco, flip them
                         // to Road Crew automatically so hours track correctly.
                         db.prepare(`
@@ -316,7 +266,7 @@ module.exports = function startServer(client) {
                         console.log(`[CrewUpdate] Steam-linked update: ${existing.train_number || '?'} → ${toTrainNumber}${locoTag} (${link.discordId})`);
 
                     } else {
-                        // ── 2. No record yet: auto-register if in crew VC ────
+                        // No record yet: auto-register if in a crew VC
                         for (const [, guild] of client.guilds.cache) {
                             const member = await guild.members.fetch(link.discordId).catch(() => null);
                             if (!member) continue;
@@ -357,7 +307,7 @@ module.exports = function startServer(client) {
             }
         }
 
-        // ── 3. Fallback: fromTrainNumber lookup ───────────────────────────────
+        // Fallback: fromTrainNumber lookup
         if (!resolvedByLink) {
             if (!fromTrainNumber) {
                 // steamId was provided but didn't resolve (unlinked / not in VC): that's ok
@@ -366,9 +316,8 @@ module.exports = function startServer(client) {
             }
 
             try {
-                // For multi-crew trains, only the most recently registered person on
-                // fromTrainNumber is moved. Pin that user first so updatedRow is the
-                // player who moved, not whoever registered last on toTrainNumber.
+                // Multi-crew train: move only the most recently registered person on
+                // fromTrainNumber, so updatedRow is the player who actually moved.
                 const target = db.prepare(`
                     SELECT user_id FROM registrations
                     WHERE train_number = ? AND active = 1
@@ -406,9 +355,8 @@ module.exports = function startServer(client) {
         console.log(`[CrewUpdate] ${fromTrainNumber || '?'} → ${toTrainNumber}${locoTag}`);
         res.json({ ok: true });
 
-        // ── Channel confirmation: only on first-time auto-registration ─────
-        // Posts to STEAM_LINK_CHANNEL_ID (same channel as the link prompt) so
-        // the player sees it without needing DMs open.
+        // First-time auto-register only: confirm in STEAM_LINK_CHANNEL_ID, so the player
+        // sees it without open DMs.
         if (autoRegistered && autoMember) {
             try {
                 const channelId = process.env.STEAM_LINK_CHANNEL_ID;
@@ -426,11 +374,8 @@ module.exports = function startServer(client) {
             }
         }
 
-        // ── Post-response: sync nickname, crew VC name, enroll in hours, and train board ─
-        // These run after the HTTP response is sent: failures are non-fatal.
-        // Every crew member on toTrainNumber is visited so their crew VC picks up the
-        // train number, but only the player whose row changed (updatedRow) is renamed
-        // and enrolled.
+        // After the response (failures non-fatal): visit every crew member on toTrainNumber
+        // so their VC name updates, but rename and enroll only the one whose row changed.
         try {
             for (const [, guild] of client.guilds.cache) {
                 const crew = storage.getAllCrew(guild.id)
@@ -442,7 +387,6 @@ module.exports = function startServer(client) {
 
                     const isChanger = !!updatedRow && c.userId === updatedRow.user_id;
 
-                    // Sync Discord nickname
                     if (isChanger) {
                         const nick = buildNickname(
                             updatedRow.type,
@@ -452,7 +396,6 @@ module.exports = function startServer(client) {
                         await member.setNickname(nick).catch(() => {});
                     }
 
-                    // Rename crew VC if they're in one
                     if (member.voice?.channel) {
                         const vc = getCrewVCByChannel(member.voice.channel.id);
                         if (vc) {
@@ -462,11 +405,8 @@ module.exports = function startServer(client) {
                         }
                     }
 
-                    // Enroll in session hour tracking: mirrors enrollIfSessionActive in setcrew.js.
-                    // Without this, players who registered via the in-game radio instead of /setcrew
-                    // were never added to session_crew and never had their hours clock started.
-                    // Changer only: crewmates opted in through their own /setcrew or radio
-                    // update, and member.voice must be the changer's, not a crewmate's.
+                    // Enroll the changer in hour tracking (mirrors setcrew.js), so radio-registered
+                    // players get a session_crew row and hours clock. Changer only.
                     const activeSession = storage.getActiveSession(guild.id);
                     if (activeSession && isChanger) {
                         const category = storage.classifyCategory(c.type, c.trainNumber);
@@ -496,11 +436,8 @@ module.exports = function startServer(client) {
 
     });
 
-    // ── POST /stats-push ──────────────────────────────────────────────────────
-    // Body: { entries: [{ trainNumber, carMiles }] }
-    // GRDNConnect pushes car-miles for each active train every 60 s.
-    // Resolves train number → Discord user via the registrations table,
-    // then upserts user_session_stats and user_lifetime_stats.
+    // Host pushes car-miles per active train every 60s: { entries: [{ trainNumber, carMiles }] }.
+    // Resolves train to a Discord user, then upserts session and lifetime stats.
     app.post('/stats-push', async (req, res) => {
         const { entries } = req.body ?? {};
         if (!Array.isArray(entries) || entries.length === 0)
@@ -527,7 +464,6 @@ module.exports = function startServer(client) {
         res.json({ ok: true, recorded });
     });
 
-    // ── Health check ──────────────────────────────────────────────────────────
     app.get('/ping', (req, res) => res.json({ ok: true }));
 
     // Bind to loopback only. cloudflared runs on this machine and reaches the

@@ -1,11 +1,6 @@
 // utils/voiceAlert.js
-// /call's voice page. Joins the crew's voice channel, plays "Train <digits>,
-// contact dispatch" stitched from pre-recorded .wav clips, then leaves.
-//
-// Clips live in audio/clips/<voice>/. Each voice folder needs 12 files:
-//   0.wav to 9.wav, train.wav, contact_dispatch.wav
-// A folder with contact_dispatch.wav counts as a voice; one is picked at random
-// per call. To re-record, drop in new .wav files with the same names.
+// /call's voice page: joins the crew VC, plays "Train <digits>, contact dispatch" stitched
+// from .wav clips in audio/clips/<voice>/ (0-9, train, contact_dispatch), then leaves.
 
 const {
     joinVoiceChannel,
@@ -22,8 +17,7 @@ const fs            = require('fs');
 const os            = require('os');
 const crypto        = require('crypto');
 
-// Use bundled ffmpeg binary (ffmpeg-static) so no system PATH config is needed.
-// Falls back to 'ffmpeg' if the package is somehow absent.
+// Bundled ffmpeg (ffmpeg-static) so no PATH config; falls back to 'ffmpeg' if absent.
 const FFMPEG_BIN = (() => { try { return require('ffmpeg-static'); } catch { return 'ffmpeg'; } })();
 const storage       = require('../database/storage');
 
@@ -44,9 +38,7 @@ function pickVoiceDir() {
     return path.join(VOICES_DIR, VOICE_SETS[Math.floor(Math.random() * VOICE_SETS.length)]);
 }
 
-// ── Helpers ───────────────────────────────────────────────────────────────────
 
-/** Split a number string into individual digit clip names: "034" → ['0','3','4'] */
 function digitsOf(n) {
     return String(n).replace(/\D/g, '').split('');
 }
@@ -56,10 +48,8 @@ function callSequence(trainNumber) {
     return ['train', ...digitsOf(trainNumber), 'contact_dispatch'];
 }
 
-// ── Pure-JS WAV concat ────────────────────────────────────────────────────────
-// Scans RIFF chunks to extract fmt + data, trims per-clip silence, verifies
-// all clips share the same format, then concatenates with a single new header.
-// No process spawn, no temp files: typically completes in < 5 ms.
+// Concatenate WAV clips in pure JS (parse RIFF, trim silence, one new header). Clips must
+// share a format; no ffmpeg spawn, so this is the fast path.
 
 // How much trailing audio to keep after the last non-silent sample.
 // Real detectors let each word decay naturally before the next starts.
@@ -156,7 +146,6 @@ function concatWavs(buffers) {
     return Buffer.concat([buildWavHeader(ref, totalSize), ...chunks]);
 }
 
-// ── Audio stitcher ────────────────────────────────────────────────────────────
 // Fast path: pure-JS WAV concat (no process spawn).
 // Fallback: ffmpeg filter_complex concat (handles format differences).
 
@@ -216,7 +205,6 @@ async function stitchClips(clipNames, clipsDir) {
     });
 }
 
-// ── Core: join VC, play, leave ────────────────────────────────────────────────
 
 async function playInChannel(voiceChannel, clipNames, clipsDir = pickVoiceDir()) {
     const connection = joinVoiceChannel({
@@ -279,7 +267,6 @@ async function playInChannel(voiceChannel, clipNames, clipsDir = pickVoiceDir())
     }
 }
 
-// ── Alert a train crew by train number ───────────────────────────────────────
 
 async function alertTrain(guild, trainNumber) {
     const crew    = storage.getAllCrew(guild.id);

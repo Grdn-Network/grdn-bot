@@ -78,7 +78,6 @@ module.exports = (client) => {
 
     client.on('interactionCreate', async interaction => {
 
-        // ── DM interactions ───────────────────────────────────────────────────
         // Most features are guild-only, but handlers can opt in to DM support
         // by setting supportsDM: true.
         if (!interaction.guild) {
@@ -114,11 +113,8 @@ module.exports = (client) => {
             return;
         }
 
-        // ── Guild interactions ────────────────────────────────────────────────
 
-        // -----------------------------
         // AUTOCOMPLETE HANDLER
-        // -----------------------------
         if (interaction.isAutocomplete()) {
             const command = client.commands.get(interaction.commandName);
             if (!command?.autocomplete) return;
@@ -130,9 +126,7 @@ module.exports = (client) => {
             return;
         }
 
-        // -----------------------------
         // SLASH COMMAND HANDLER
-        // -----------------------------
         if (interaction.isChatInputCommand()) {
             const command = client.commands.get(interaction.commandName);
             if (!command) return;
@@ -156,9 +150,7 @@ module.exports = (client) => {
             return;
         }
 
-        // -----------------------------
         // MODAL SUBMIT HANDLER
-        // -----------------------------
         if (interaction.isModalSubmit()) {
             const handler = findHandler(modalHandlers, interaction.customId);
             if (!handler) return;
@@ -178,9 +170,7 @@ module.exports = (client) => {
             return;
         }
 
-        // -----------------------------
         // BUTTON HANDLER
-        // -----------------------------
         if (!interaction.isButton()) return;
 
         const handler = findHandler(buttonHandlers, interaction.customId);

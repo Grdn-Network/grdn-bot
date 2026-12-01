@@ -1,14 +1,6 @@
 // utils/statsHelper.js
 // Hub-and-spoke classification and role-label logic for the Session Stats System.
 
-/**
- * Classifies a job leg based on departure/destination yard IDs vs. the hub list.
- *
- * @param {string|null} departure    - Origin yard ID  (e.g. 'FF', 'MF')
- * @param {string|null} destination  - Dest  yard ID  (e.g. 'HB', 'GF')
- * @param {string[]}    hubs         - Array of hub yard IDs, upper-cased (e.g. ['MF','HB'])
- * @returns {'interchange'|'hub_inbound'|'hub_outbound'|'local'}
- */
 function classifyLeg(departure, destination, hubs) {
     const dep = (departure    ?? '').toUpperCase();
     const des = (destination  ?? '').toUpperCase();
@@ -21,16 +13,6 @@ function classifyLeg(departure, destination, hubs) {
     return 'local';                                   // local → local
 }
 
-/**
- * Returns a role label for a player based on their session or lifetime stats.
- * Falls back to 'Crew' if no activity is recorded yet.
- *
- * Stats shape (all fields optional, default 0):
- *   { car_miles, hub_outbound, local_deliveries, interchange, hub_inbound, jobs_completed }
- *
- * @param {object} stats
- * @returns {string}
- */
 function getRoleLabel(stats) {
     const cm  = stats.car_miles        || 0;
     const ho  = stats.hub_outbound     || 0;

@@ -1,14 +1,8 @@
 // utils/modSync.js
-// BETA. Turns a scanned mod list (from GRDNConnect's read of DVMP's
-// ModCompatibilityManager) into the "Auto Sync" preset, categorized.
-//
-// Merge rules:
-//   - version + category come from the scan (authoritative).
-//   - url + display name are preserved from what's already stored for that
-//     mod_id, so links/names you curated once are never lost on a re-scan.
-//   - a scanned github/nexus homepage is normalized toward its releases/files
-//     page and used only when nothing is stored yet.
-// Mods are paired by mod_id, never by display name.
+// Beta: turns a scanned mod list into the Auto Sync preset. Merge rules: version and
+// category come from the scan; url and display name are kept from what's stored for that
+// mod_id (curated links survive a re-scan); a scanned homepage is only used if nothing is
+// stored. Paired by mod_id, never display name.
 
 const db = require('../database/db');
 const { SYNC_PRESET_NAME } = require('../config');
@@ -54,11 +48,6 @@ function ensureSyncPreset() {
     return preset;
 }
 
-/**
- * Applies a scanned mod list to the Auto Sync preset. Never throws on bad rows,
- * it skips them. Returns a summary { preset, total, counts, skipped }.
- * @param {Array<{id:string,name?:string,version?:string,url?:string,category?:string}>} mods
- */
 function applyScan(mods) {
     if (!Array.isArray(mods)) throw new Error('mods must be an array');
 
