@@ -91,6 +91,60 @@ module.exports = {
 
         const existing = storage.getCrewRaw(userIdToEdit);
 
+        // Outside an op, a normal member can only set their preferred name; crew type
+        // and train number apply only during a session. Staff (STAFF_ROLES) are exempt,
+        // the same list that gates the user option, so they can still set every field.
+        const restricted = !storage.getActiveSession(interaction.guild.id)
+            && !hasAnyRole(member, STAFF_ROLES);
+        if (restricted) {
+            // A new profile still needs a name to exist at all.
+            if (!existing && !preferredName) {
+                return interaction.reply({
+                    content: '❌ `preferred_name` is required to create a profile.',
+                    flags: 64,
+                });
+            }
+
+            const givenIgnored = [];
+            if (type) givenIgnored.push('crew type');
+            if (trainNumber) givenIgnored.push('train number');
+
+            const keptType  = existing ? existing.type : null;
+            const keptTrain = existing ? existing.train_number : '';
+            const keptLoco  = existing ? (existing.loco_type ?? null) : null;
+            const newName   = preferredName || (existing ? existing.preferred_name : null);
+
+            storage.upsertCrew(userIdToEdit, keptType, keptTrain, newName, keptLoco);
+
+            await interaction.deferReply({ ephemeral: true });
+
+            // Keep the nickname in sync, but do not enroll, rename crew VCs, or touch the board.
+            let ownerNote = '';
+            const guildMember = await interaction.guild.members.fetch(userIdToEdit).catch(() => null);
+            if (guildMember) {
+                const nick = buildNickname(keptType, keptTrain, newName);
+                await guildMember.setNickname(nick).catch(() => {});
+                if (guildMember.id === interaction.guild.ownerId && userIdToEdit === interaction.user.id) {
+                    ownerNote = `\n⚠️ Discord doesn't allow bots to rename the server owner. Set your nickname manually: \`${nick}\``;
+                }
+            }
+
+            const savedPart = preferredName ? 'Saved your preferred name.' : 'No profile changes applied.';
+            let ignoredLine = '';
+            if (givenIgnored.length) {
+                const list = givenIgnored
+                    .map((s, i) => (i === 0 ? s.charAt(0).toUpperCase() + s.slice(1) : s))
+                    .join(' and ');
+                const verb = givenIgnored.length > 1 ? 'change' : 'changes';
+                const tail = givenIgnored.length > 1 ? 'those weren\'t' : 'that wasn\'t';
+                ignoredLine = ` ${list} only ${verb} during an op; no op is running, so ${tail} applied.`;
+            }
+
+            await interaction.editReply({ content: `✅ ${savedPart}${ignoredLine}${ownerNote}` });
+            await sendSelfPickNote();
+            return;
+        }
+
         if (!existing) {
             // preferred_name is always required
             if (!preferredName) {
