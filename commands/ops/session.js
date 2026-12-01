@@ -236,7 +236,7 @@ async function handleStart(interaction) {
 
     // Open the ops channels for the session and announce it. Await the open so the
     // channels are usable by the time the reply lands; the announcement is best effort.
-    let opsOpen = { channels: 0, failed: 0 };
+    let opsOpen = null;
     try {
         opsOpen = await openOpsChannels(interaction.guild);
     } catch (err) {
@@ -277,11 +277,13 @@ async function handleStart(interaction) {
     updateTrainBoard(interaction.client, interaction.guild.id, TRAIN_BOARD_CHANNEL_ID)
         .catch(err => console.error('[TrainBoard] session start update failed:', err));
 
-    const openLine = opsOpen.channels === 0
-        ? 'already open'
-        : opsOpen.failed
-            ? `open, failed edits: ${opsOpen.failed} (see bot console)`
-            : `open (${opsOpen.channels})`;
+    const openLine = !opsOpen
+        ? 'failed (see bot console)'
+        : opsOpen.channels === 0
+            ? 'already open'
+            : opsOpen.failed
+                ? `open, failed edits: ${opsOpen.failed} (see bot console)`
+                : `open (${opsOpen.channels})`;
 
     return interaction.editReply({
         content:
@@ -380,7 +382,7 @@ async function handleEnd(interaction) {
     await deleteAllCrewVCs(guild.client, guild.id);
 
     // Close the ops channels now the op is over.
-    let opsClose = { channels: 0, failed: 0, already: false, notice: false };
+    let opsClose = null;
     try {
         opsClose = await closeOpsChannels(guild);
     } catch (err) {
@@ -388,12 +390,15 @@ async function handleEnd(interaction) {
     }
 
     // Report the lock and notice state so a failed lock is visible, not only logged.
-    const lockLine = opsClose.already
-        ? 'already locked'
-        : opsClose.failed
-            ? `locked, failed edits: ${opsClose.failed} (see bot console)`
-            : `locked (${opsClose.channels})`;
-    const noticeLine = opsClose.notice ? 'posted' : 'failed (see bot console)';
+    // A null result means the close threw, so both read as failed.
+    const lockLine = !opsClose
+        ? 'failed (see bot console)'
+        : opsClose.already
+            ? 'already locked'
+            : opsClose.failed
+                ? `locked, failed edits: ${opsClose.failed} (see bot console)`
+                : `locked (${opsClose.channels})`;
+    const noticeLine = opsClose && opsClose.notice ? 'posted' : 'failed (see bot console)';
 
     // Mark op inactive and refresh the embed. The RD password stays visible when ops are
     // inactive, so reset it to default rather than leave the last session's on display.
