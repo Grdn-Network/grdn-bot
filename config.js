@@ -16,7 +16,7 @@ module.exports = {
     ADMIN_ROLE: '1474625834798022828',
     DISPATCH_QUAL_ROLE: '1474628588568580146',
     HOST_ROLE: '1482790161174761542',
-    DVMP_COMMAND_ROLE: '1503297126585860187', // dvmp-command — pseudo-admin
+    DVMP_COMMAND_ROLE: '1503297126585860187', // dvmp-command: pseudo-admin
 
     // Roles allowed to perform staff actions
     STAFF_ROLES: [
@@ -35,19 +35,13 @@ module.exports = {
 
     NEWCOMER_ROLE: '1474628430149718141',
 
-    // Crew Voice Channels — set this to the category ID where Crew VCs should be created
-    CREW_VC_CATEGORY_ID: '1474550973878767660',
+    CREW_VC_CATEGORY_ID: '1474550973878767660', // category Crew VCs are created under
 
-    // ── Security / anti-scam ────────────────────────────────────────────
-    // Default on/off for the scanner at first run. /moderation stores a live
-    // override in the DB, so you can toggle it without a restart.
+    // Scanner default at first run; /moderation stores a live override in the DB.
     SCAM_MODERATION_ENABLED: true,
 
-    // @lfg role, locked in Discord so only the bot can ping it; members use /lfg
-    LFG_ROLE: '1478630839381135404',
-    // Channel where /lfg is allowed (and where it posts)
-    LFG_CHANNEL_ID: '1477113793099337779',
-    // Minimum wait between a user's /lfg pings
+    LFG_ROLE: '1478630839381135404',       // locked in Discord, pinged only via /lfg
+    LFG_CHANNEL_ID: '1477113793099337779', // where /lfg is allowed and posts
     LFG_COOLDOWN_MS: 20 * 60 * 1000,
 
     // Channels where newcomers may post media without being flagged
@@ -60,54 +54,37 @@ module.exports = {
     SCAM_ALERT_CHANNEL: '1474624720073920563', // #admin (== ADMIN_CHANNEL_ID)
     SCAM_ALERT_ROLE: '1474625834798022828',    // @Admin (== ADMIN_ROLE)
 
-    // Staff are skipped by the scanner for now. Flip to false to include the
-    // burst / mass-mention check for compromised staff accounts.
+    // Scanner skips staff. Flip to false to include the burst check for compromised staff.
     STAFF_EXEMPT: true,
 
-    // Timeout durations applied on medium / high confidence
-    SCAM_TIMEOUT_SHORT_MS: 15 * 60 * 1000,      // medium
-    SCAM_TIMEOUT_LONG_MS: 24 * 60 * 60 * 1000,  // high
+    SCAM_TIMEOUT_SHORT_MS: 15 * 60 * 1000,      // medium confidence
+    SCAM_TIMEOUT_LONG_MS: 24 * 60 * 60 * 1000,  // high confidence
 
-    // Burst detection: the same message from one user appearing in this many
-    // DISTINCT channels within the window escalates to high and deletes all copies.
+    // Same message in this many distinct channels within the window escalates to high.
     SCAM_BURST_WINDOW_MS: 60 * 1000,
     SCAM_BURST_THRESHOLD: 2,
 
-    // "Member" role, earned after a first op. Not currently used by any
-    // permission gate (preset editing is staff-only, see #10). Kept as a known
-    // role ID. Some old invite links wrongly grant it alongside NEWCOMER, and
-    // MEMBER_AUTOSTRIP can strip it from newcomers (still off for now).
+    // Earned after a first op. Not gated on by anything; kept as a known role id.
+    // MEMBER_AUTOSTRIP can strip it from newcomers (off for now).
     MEMBER_ROLE: '1474628279213228204',
     MEMBER_AUTOSTRIP: false,
 
-    // ── Mod auto-sync (BETA) ────────────────────────────────────────────────
-    // When on, GRDNConnect can POST the host's scanned mod list to /mod-sync,
-    // which fills the "Auto Sync" preset (categorized). Off unless MOD_SYNC_BETA=true
-    // is set in .env, so the whole beta is a no-op until deliberately enabled and
-    // toggling it needs no edit to this tracked file. Roll back = remove that .env
-    // line (or set it to anything but true) and restart.
+    // Mod auto-sync beta: host POSTs scanned mods to /mod-sync, filling the Auto Sync
+    // preset. Off unless MOD_SYNC_BETA=true in .env.
     MOD_SYNC_BETA: process.env.MOD_SYNC_BETA === 'true',
-    // Name of the preset the scan writes into. Inspect it with /viewmods.
     SYNC_PRESET_NAME: 'Auto Sync',
 
-    // ── Ops session gating ──────────────────────────────────────────────────
-    // The ops channels (OPS_CHAT_CHANNEL_ID and the voice channels under
-    // OPS_CATEGORY_ID) open on /session start and close when the op ends.
-    // 'lock' keeps them visible but no send / no connect; 'hide' also denies view.
+    // Ops channels open on /session start and close on end. 'lock' = visible but no
+    // send/connect; 'hide' also denies view.
     OPS_CLOSED_MODE: 'lock',
-    // Start-of-op announcement ids. Each has an env override so the owner can point it
-    // at a test channel/role in .env, then delete the line to go live.
+    // Announcement ids; each has an .env override to point at a test channel/role.
     OPS_ANNOUNCE_CHANNEL_ID: process.env.OPS_ANNOUNCE_CHANNEL_ID || '1474625152594612376', // #dvmp-announcements
     DV_NOTIFIED_ROLE_ID:     process.env.DV_NOTIFIED_ROLE_ID     || '1476416405715816489', // @dv notified (default ops)
-    DV_SPECOPS_ROLE_ID:      process.env.DV_SPECOPS_ROLE_ID      || '1573060727969947800', // @DV SpecOps, for GRDN SPEC OPS events
-    // Test mode: render the announcement exactly as it will live, @dv notified and all,
-    // but notify nobody. Set OPS_ANNOUNCE_SILENT=true in .env to rehearse, delete to go live.
+    DV_SPECOPS_ROLE_ID:      process.env.DV_SPECOPS_ROLE_ID      || '1573060727969947800', // @DV SpecOps (GRDN SPEC OPS)
+    // Render the announcement live but ping nobody. Set OPS_ANNOUNCE_SILENT=true to rehearse.
     OPS_ANNOUNCE_SILENT: process.env.OPS_ANNOUNCE_SILENT === 'true',
-    // #hosting, where the bot asks a host to name a new event's ping role.
-    HOSTING_CHANNEL_ID:      process.env.HOSTING_CHANNEL_ID      || '1482777841497280542',
-    // Only scheduled events whose title starts with one of these (case-insensitive) are
-    // ops events: they get a ping role, the #hosting prompt and the session-event link.
-    // Anything else (command meetings, other servers' events) is ignored entirely.
+    HOSTING_CHANNEL_ID:      process.env.HOSTING_CHANNEL_ID      || '1482777841497280542', // #hosting
+    // Only events whose title starts with one of these are ops events.
     OPS_EVENT_PREFIXES: ['GRDN OPS', 'GRDN SPEC OPS'],
 
     // Staff-gated slash commands hide from regular members via this default member

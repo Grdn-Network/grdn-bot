@@ -1,6 +1,6 @@
 // commands/crew/crewvc.js
 //
-// Smart crew VC command — context-aware:
+// Smart crew VC command: context-aware:
 //   • Already in a Crew VC → refresh the channel name with your train number
 //   • Not in a Crew VC     → create a new one (and move you in if you're in any VC)
 
@@ -30,7 +30,6 @@ module.exports = {
         const member       = interaction.member;
         const voiceChannel = member.voice.channel;
 
-        // ── Already in a Crew VC → refresh the name ───────────────────────────
         if (voiceChannel) {
             const vc = storage.getCrewVCByChannel(voiceChannel.id);
             if (vc) {
@@ -50,7 +49,6 @@ module.exports = {
             }
         }
 
-        // ── Not in a Crew VC → create one ─────────────────────────────────────
         const guildId  = interaction.guild.id;
         const existing = storage.getCrewVCs(guildId);
 

@@ -7,7 +7,7 @@ const { updateTrainBoard } = require('../utils/trainBoard');
 const { TRAIN_BOARD_CHANNEL_ID } = require('../config');
 
 module.exports = {
-    // Dynamic customId — use matches() instead of a fixed customId string
+    // Dynamic customId: use matches() instead of a fixed customId string
     matches: (id) => id.startsWith('assign_modal:'),
 
     async execute(interaction) {

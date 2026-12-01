@@ -1,6 +1,6 @@
 // buttons/feedback.js
 // Handles the "Share Feedback" button sent to members when they leave.
-// Works in DMs — supportsDM: true.
+// Works in DMs (supportsDM: true).
 // customId format: feedback_btn:{guildId}:{userId}
 
 const { ModalBuilder, TextInputBuilder, TextInputStyle, ActionRowBuilder } = require('discord.js');
@@ -16,7 +16,7 @@ module.exports = {
 
         const modal = new ModalBuilder()
             .setCustomId(`feedback_modal:${guildId}:${userId}`)
-            .setTitle('GRDN Network — Feedback');
+            .setTitle('GRDN Network: Feedback');
 
         modal.addComponents(
             new ActionRowBuilder().addComponents(

@@ -1,6 +1,6 @@
 // buttons/startop_confirm.js
 // Confirms the Start Operation button and opens an official ops session.
-// Unofficial and stress test were retired in #39.
+// Only the official session type exists.
 
 const { handleStart, canStartSession } = require('../commands/ops/session');
 

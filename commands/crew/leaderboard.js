@@ -24,8 +24,8 @@ module.exports = {
             .setDescription('Which leaderboard to show (default: hours)')
             .setRequired(false)
             .addChoices(
-                { name: 'Hours — total ops hours',  value: 'hours' },
-                { name: 'Stats — career statistics', value: 'stats' },
+                { name: 'Hours: total ops hours',  value: 'hours' },
+                { name: 'Stats: career statistics', value: 'stats' },
             )
         ),
 
@@ -39,7 +39,6 @@ module.exports = {
     }
 };
 
-// ── Hours leaderboard (existing behaviour) ─────────────────────────────────────
 
 async function showHours(interaction) {
     const crew = storage.getAllCrew(interaction.guild.id);
@@ -73,7 +72,7 @@ async function showHours(interaction) {
     const medals = ['🥇', '🥈', '🥉'];
     const lines = top.map((e, i) => {
         const medal = medals[i] ?? `**${i + 1}.**`;
-        return `${medal} <@${e.row.userId}> — ${fmt(e.total)} *(${e.row.type})*`;
+        return `${medal} <@${e.row.userId}>: ${fmt(e.total)} *(${e.row.type})*`;
     });
 
     const embed = new EmbedBuilder()
@@ -86,7 +85,6 @@ async function showHours(interaction) {
     return interaction.editReply({ embeds: [embed] });
 }
 
-// ── Career stats leaderboard ───────────────────────────────────────────────────
 
 async function showStats(interaction) {
     const allStats = storage.getAllLifetimeStats();
@@ -95,13 +93,13 @@ async function showStats(interaction) {
         return interaction.editReply('❌ No career stats recorded yet. Complete jobs during an ops session to start tracking.');
     }
 
-    // Build display rows — resolve Discord usernames, skip members who left
+    // Build display rows: resolve Discord usernames, skip members who left
     const rows = [];
     for (const stat of allStats) {
         const member = await interaction.guild.members.fetch(stat.user_id)
             .catch(err => err.code === 10007 ? null : undefined);
-        if (member === null) continue;  // left server — skip
-        if (member === undefined) continue; // fetch error — skip
+        if (member === null) continue;  // left server: skip
+        if (member === undefined) continue; // fetch error: skip
         rows.push({ stat, member });
     }
 
@@ -140,7 +138,7 @@ async function showStats(interaction) {
                     .catch(() => null);
                 if (!member) continue;
                 const label = getRoleLabel(ss);
-                if (label !== 'Crew') roleLines.push(`**${member.displayName}** — ${label}`);
+                if (label !== 'Crew') roleLines.push(`**${member.displayName}**: ${label}`);
             }
             if (roleLines.length > 0) {
                 roleSection = roleLines.join(' | ');

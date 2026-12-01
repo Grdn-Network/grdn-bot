@@ -16,7 +16,7 @@ function enrollIfSessionActive(userId, guildId, type, trainNumber, isInVC) {
     const session = storage.getActiveSession(guildId);
     if (!session) return;
     const category = storage.classifyCategory(type, trainNumber);
-    if (!category) return; // no valid type or train number — don't enroll
+    if (!category) return; // no valid type or train number: don't enroll
     storage.addToSessionCrew(session.id, userId); // opt in regardless of VC status
     // Only official ops and stress tests accrue hours. Unofficial crew are still
     // tracked as participants so end-op nickname cleanup still covers them.

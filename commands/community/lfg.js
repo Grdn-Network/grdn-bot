@@ -2,7 +2,7 @@
 // The only sanctioned way to ping @lfg. The @lfg role is locked in Discord so
 // no normal user can mention it directly; the bot fires the ping here, gated by
 // a per-user cooldown and a channel restriction. Users type their own post,
-// then run /lfg to alert people. See grdn-bot issue #3.
+// then run /lfg to alert people.
 
 const { SlashCommandBuilder } = require('discord.js');
 const { LFG_ROLE, LFG_CHANNEL_ID, LFG_COOLDOWN_MS } = require('../../config');

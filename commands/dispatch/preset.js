@@ -2,7 +2,7 @@
 // /preset name:<text>
 //   New name  -> saves the current mods as that preset and makes it active.
 //   Existing  -> saves current mods into the active preset, then loads the chosen one.
-// Presets are deleted manually in the DB. Admins/hosts only. See issue #7.
+// Presets are deleted manually in the DB. Admins/hosts only.
 
 const { SlashCommandBuilder } = require('discord.js');
 const { hasAnyRole } = require('../../utils/permissions');

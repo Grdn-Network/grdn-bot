@@ -3,9 +3,7 @@
 const db = require('./db');
 const { isTunnelUrl } = require('../utils/hostConnect');
 
-// ===============================
 // Ensure required tables exist
-// ===============================
 
 // Held messages: scam-scanner captures removed content here so an admin can
 // reinstate it (undo delete + timeout) with one click.
@@ -147,7 +145,7 @@ function deletePurge(id) {
     db.prepare(`DELETE FROM purges WHERE id = ?`).run(id);
 }
 
-// Steam link table — maps Steam ID64 → Discord user ID (one-time link, permanent)
+// Steam link table: maps Steam ID64 → Discord user ID (one-time link, permanent)
 db.prepare(`
     CREATE TABLE IF NOT EXISTS steam_links (
         steam_id   TEXT PRIMARY KEY,
@@ -234,15 +232,10 @@ db.prepare(`
     )
 `).run();
 
-// ===============================
 // CREW FUNCTIONS
-// ===============================
 
-/**
- * Returns all crew for a guild.
- */
 function getAllCrew(guildId) {
-        // Single-guild bot — guildId reserved for future multi-guild support
+        // Single-guild bot: guildId reserved for future multi-guild support
     const rows = db.prepare(`
         SELECT user_id, type, train_number, loco_type, preferred_name
         FROM registrations
@@ -258,9 +251,6 @@ function getAllCrew(guildId) {
     }));
 }
 
-/**
- * Returns the registration row for a single user, or null.
- */
 function getCrewByUserId(guildId, userId) {
     const row = db.prepare(`
         SELECT user_id, type, train_number, loco_type, preferred_name
@@ -279,13 +269,8 @@ function getCrewByUserId(guildId, userId) {
     };
 }
 
-// ===============================
 // ASSIGNMENT FUNCTIONS
-// ===============================
 
-/**
- * Returns assignment for a train or null.
- */
 function getAssignmentByTrain(guildId, trainNumber) {
     return db.prepare(`
         SELECT dep, des, trk, job, rmk, timestamp
@@ -294,9 +279,6 @@ function getAssignmentByTrain(guildId, trainNumber) {
     `).get(guildId, trainNumber) || null;
 }
 
-/**
- * Creates or updates assignment for a train.
- */
 function setAssignment(guildId, trainNumber, data) {
     db.prepare(`
         INSERT INTO assignments (guild_id, train_number, dep, des, trk, job, rmk, timestamp)
@@ -320,13 +302,8 @@ function setAssignment(guildId, trainNumber, data) {
     });
 }
 
-// ===============================
 // TRAIN BOARD MESSAGE ID FUNCTIONS
-// ===============================
 
-/**
- * Returns the stored Train Board message ID for a guild.
- */
 function getTrainBoardMessageId(guildId) {
     const row = db.prepare(`
         SELECT message_id
@@ -337,9 +314,6 @@ function getTrainBoardMessageId(guildId) {
     return row ? row.message_id : null;
 }
 
-/**
- * Saves or updates the Train Board message ID.
- */
 function setTrainBoardMessageId(guildId, messageId) {
     db.prepare(`
         INSERT INTO train_board (guild_id, message_id)
@@ -348,14 +322,8 @@ function setTrainBoardMessageId(guildId, messageId) {
     `).run(guildId, messageId);
 }
 
-// ===============================
 // CREW WRITE FUNCTIONS
-// ===============================
 
-/**
- * Returns the raw DB row for a user, or null.
- * Use this when you need the snake_case fields (e.g. train_number).
- */
 function getCrewRaw(userId) {
     return db.prepare(`
         SELECT user_id, type, train_number, loco_type, preferred_name
@@ -363,10 +331,6 @@ function getCrewRaw(userId) {
     `).get(userId) || null;
 }
 
-/**
- * Insert or update a crew member's full profile.
- * locoType is optional — pass null to leave it unchanged on update.
- */
 function upsertCrew(userId, type, trainNumber, preferredName, locoType = null) {
     db.prepare(`
         INSERT INTO registrations (user_id, type, train_number, loco_type, preferred_name, active)
@@ -380,43 +344,26 @@ function upsertCrew(userId, type, trainNumber, preferredName, locoType = null) {
     `).run(userId, type, trainNumber, locoType, preferredName);
 }
 
-/**
- * Soft-removes a crew member (sets active = 0). Data is kept for records.
- */
 function removeCrew(userId) {
     db.prepare(`UPDATE registrations SET active = 0 WHERE user_id = ?`).run(userId);
 }
 
-/**
- * Clear all train numbers — used at end-of-session by /endop.
- */
 function clearAllTrainNumbers() {
     db.prepare(`UPDATE registrations SET train_number = ''`).run();
 }
 
-// ===============================
 // STEAM LINK FUNCTIONS
-// ===============================
 
-/**
- * Returns { discordId } for a Steam ID, or null if not linked.
- */
 function getSteamLink(steamId) {
     const row = db.prepare(`SELECT discord_id FROM steam_links WHERE steam_id = ?`).get(String(steamId));
     return row ? { discordId: row.discord_id } : null;
 }
 
-/**
- * Returns { steamId } for a Discord user, or null if not linked.
- */
 function getSteamLinkByDiscord(discordId) {
     const row = db.prepare(`SELECT steam_id FROM steam_links WHERE discord_id = ?`).get(discordId);
     return row ? { steamId: row.steam_id } : null;
 }
 
-/**
- * Stores or updates the Steam ID → Discord ID link.
- */
 function setSteamLink(steamId, discordId) {
     db.prepare(`
         INSERT INTO steam_links (steam_id, discord_id, linked_at)
@@ -427,11 +374,6 @@ function setSteamLink(steamId, discordId) {
     `).run(String(steamId), discordId, Date.now());
 }
 
-/**
- * Removes a Discord user's Steam link. Returns the removed { steamId }, or null if
- * they had none. Deleting the row frees both the Steam ID and the Discord ID, so
- * the normal in-game prompt can link either again.
- */
 function unlinkSteamByDiscord(discordId) {
     const row = db.prepare(`SELECT steam_id FROM steam_links WHERE discord_id = ?`).get(discordId);
     if (!row) return null;
@@ -439,9 +381,7 @@ function unlinkSteamByDiscord(discordId) {
     return { steamId: row.steam_id };
 }
 
-// ===============================
 // OPS CHANNEL GATE SNAPSHOT
-// ===============================
 
 function getOpsGateSnapshot(guildId) {
     const row = db.prepare(`SELECT data FROM ops_gate_snapshot WHERE guild_id = ?`).get(guildId);
@@ -477,9 +417,7 @@ function clearOpsLockNotice(guildId) {
     db.prepare(`DELETE FROM ops_lock_notice WHERE guild_id = ?`).run(guildId);
 }
 
-// ===============================
 // EVENT PING ROLES
-// ===============================
 
 function getEventRole(eventId) {
     const row = db.prepare(`SELECT role_id, role_name FROM event_roles WHERE event_id = ?`).get(eventId);
@@ -524,43 +462,26 @@ function clearTitlePrompted(title) {
     db.prepare(`DELETE FROM event_prompts WHERE title = ?`).run(title);
 }
 
-// ===============================
 // ASSIGNMENT DELETE
-// ===============================
 
-/**
- * Remove an assignment row entirely.
- */
 function deleteAssignment(guildId, trainNumber) {
     db.prepare(`
         DELETE FROM assignments WHERE guild_id = ? AND train_number = ?
     `).run(guildId, trainNumber);
 }
 
-/**
- * Wipe all assignments for a guild — called at end of ops.
- */
 function clearAllAssignments(guildId) {
     db.prepare(`DELETE FROM assignments WHERE guild_id = ?`).run(guildId);
 }
 
-// ===============================
 // DV SETTINGS
-// ===============================
 
-/**
- * Returns the current host's GRDNConnect tunnel URL, or null if unset.
- * Only https://<name>-connect.grdnnetwork.com is returned; raw IPs are refused.
- */
 function getDvBaseUrl() {
     const row = db.prepare(`SELECT dv_url FROM dv_settings WHERE id = 1`).get();
     const url = row?.dv_url ? row.dv_url.replace(/\/$/, '') : null; // strip trailing slash
     return isTunnelUrl(url) ? url : null;
 }
 
-/**
- * Saves the current host's GRDNConnect tunnel URL. Anything else is refused.
- */
 function setDvUrl(url) {
     if (!isTunnelUrl(url)) {
         console.warn('[DV] Refused to save a non-tunnel host URL');
@@ -569,17 +490,9 @@ function setDvUrl(url) {
     db.prepare(`UPDATE dv_settings SET dv_url = ?, dv_host = NULL, dv_port = NULL WHERE id = 1`).run(url);
 }
 
-// ===============================
 // OPS / HOURS TRACKING
-// ===============================
 
-/**
- * Determines what category of hours a crew member earns.
- * Controller → 'dispatch'   (internal key kept for hours-data continuity)
- * Road Crew  → 'road_crew'
- * Yard Crew  → 'shunting'    (internal key kept for hours-data continuity)
- * Returns null if the user shouldn't be enrolled (no type, no train number).
- */
+// Controller and Yard Crew map to 'dispatch'/'shunting': legacy hours keys kept for continuity.
 function classifyCategory(type, trainNumber) {
     if (!type || !trainNumber || trainNumber.trim() === '') return null;
     if (type === 'Controller') return 'dispatch';
@@ -588,7 +501,6 @@ function classifyCategory(type, trainNumber) {
     return null;
 }
 
-/** Returns the currently open session for a guild, or null. */
 function getActiveSession(guildId) {
     return db.prepare(`
         SELECT * FROM ops_sessions
@@ -601,12 +513,10 @@ function getActiveSession(guildId) {
 // do not touch the hours system; only official ops and stress tests count.
 const HOURS_TRACKED_SESSION_TYPES = ['official', 'stress_test'];
 
-/** True when this session's type accrues hours. */
 function sessionTracksHours(session) {
     return !!session && HOURS_TRACKED_SESSION_TYPES.includes(session.session_type);
 }
 
-/** Sessions left open longer than this are stale and get auto-closed. */
 function getStaleSessions(maxAgeMs, now = Date.now()) {
     return db.prepare(`
         SELECT * FROM ops_sessions
@@ -614,10 +524,6 @@ function getStaleSessions(maxAgeMs, now = Date.now()) {
     `).all(now - maxAgeMs);
 }
 
-/**
- * Opens a new session. Closes any orphaned open session first. Returns the new session id.
- * @param {'official'|'unofficial'} sessionType
- */
 function openSession(guildId, startedBy, startedAt, sessionType = 'official') {
     // Safety: close any leftover open session
     const orphan = getActiveSession(guildId);
@@ -635,10 +541,6 @@ function openSession(guildId, startedBy, startedAt, sessionType = 'official') {
     return result.lastInsertRowid;
 }
 
-/**
- * Opens an ops_log entry for a user in the current session.
- * No-ops silently if the user already has an open entry.
- */
 function openOpsEntry(userId, guildId, sessionId, category, startAt) {
     const exists = db.prepare(`
         SELECT id FROM ops_log WHERE user_id = ? AND guild_id = ? AND end_at IS NULL LIMIT 1
@@ -650,10 +552,6 @@ function openOpsEntry(userId, guildId, sessionId, category, startAt) {
     `).run(userId, guildId, sessionId, category, startAt);
 }
 
-/**
- * Closes a single user's open ops_log entry.
- * Called when they leave voice mid-session.
- */
 function closeOpsEntry(userId, guildId, endAt) {
     db.prepare(`
         UPDATE ops_log
@@ -662,11 +560,6 @@ function closeOpsEntry(userId, guildId, endAt) {
     `).run(endAt, endAt, userId, guildId);
 }
 
-/**
- * Closes the active session and writes minutes for all open entries.
- * Also clears session_crew entries so the next session starts clean.
- * Returns the session id that was closed, or null if no session was active.
- */
 function closeSession(guildId, endedBy, endedAt) {
     const session = getActiveSession(guildId);
     if (!session) return null;
@@ -683,10 +576,6 @@ function closeSession(guildId, endedBy, endedAt) {
     return session.id;
 }
 
-/**
- * Returns the number of distinct ops sessions a user has hours logged in.
- * Used by /profile to show "Ops Attended".
- */
 function getOpsAttended(userId) {
     const row = db.prepare(`
         SELECT COUNT(DISTINCT session_id) AS count
@@ -696,10 +585,6 @@ function getOpsAttended(userId) {
     return row?.count ?? 0;
 }
 
-/**
- * Returns total minutes by category for a user, including any currently open entry.
- * Shape: { road_crew, dispatch, shunting, yardmaster, bonus }
- */
 function getUserHours(userId) {
     const rows = db.prepare(`
         SELECT category, SUM(minutes) as total
@@ -725,52 +610,31 @@ function getUserHours(userId) {
     return totals;
 }
 
-// ===============================
 // SESSION CREW
-// ===============================
 
-/**
- * Marks a user as an explicit participant in an official ops session.
- * Called when /setcrew is run while a session is active.
- * opsVoiceTracker will only auto-log hours for users in this table.
- */
 function addToSessionCrew(sessionId, userId) {
     db.prepare(`
         INSERT OR IGNORE INTO session_crew (session_id, user_id) VALUES (?, ?)
     `).run(sessionId, userId);
 }
 
-/**
- * Returns true if the user explicitly opted into this session via /setcrew.
- */
 function isInSessionCrew(sessionId, userId) {
     return !!db.prepare(`
         SELECT 1 FROM session_crew WHERE session_id = ? AND user_id = ?
     `).get(sessionId, userId);
 }
 
-/**
- * Returns all user IDs who opted into this session via /setcrew.
- * Used by /endop to scope nickname resets to actual participants.
- */
 function getSessionCrew(sessionId) {
     return db.prepare(`
         SELECT user_id FROM session_crew WHERE session_id = ?
     `).all(sessionId).map(r => r.user_id);
 }
 
-/**
- * Clears the train number for a single user.
- * Intentionally bypasses the active filter — used by /endop
- * to clean up participants even if they left mid-session.
- */
 function clearTrainNumber(userId) {
     db.prepare(`UPDATE registrations SET train_number = '' WHERE user_id = ?`).run(userId);
 }
 
-// ===============================
 // CREW VOICE CHANNELS
-// ===============================
 
 function addCrewVC(guildId, channelId, crewNumber) {
     db.prepare(`
@@ -800,14 +664,8 @@ function clearAllCrewVCs(guildId) {
     db.prepare(`DELETE FROM crew_vcs WHERE guild_id = ?`).run(guildId);
 }
 
-// ===============================
 // STATS FUNCTIONS
-// ===============================
 
-/**
- * Returns the active crew member registration by train number, or null.
- * Used by /stats-push to resolve train number → Discord user ID.
- */
 function getRegistrationByTrainNumber(trainNumber) {
     const row = db.prepare(`
         SELECT user_id, type, train_number, loco_type, preferred_name
@@ -825,11 +683,6 @@ function getRegistrationByTrainNumber(trainNumber) {
     };
 }
 
-/**
- * Returns the hub station IDs for leg classification.
- * Reads from dispatch_settings.hub_stations (JSON array).
- * Default: ['MF', 'HB']
- */
 function getHubStations() {
     const row = db.prepare(`SELECT hub_stations FROM dispatch_settings WHERE id = 1`).get();
     try {
@@ -840,47 +693,21 @@ function getHubStations() {
     }
 }
 
-/**
- * Saves hub station list.
- */
 function setHubStations(hubArray) {
     db.prepare(`UPDATE dispatch_settings SET hub_stations = ? WHERE id = 1`).run(JSON.stringify(hubArray));
 }
 
-// Interchange Mode pre-session flag — SHELVED, and dead before that: nothing ever
-// called either of these. The live source was the mod's UMM setting arriving via
-// /server-info, never this column. The dispatch_settings.interchange_mode column
-// is deliberately left in place; dropping a column rewrites the table and there is
-// nothing to gain from it.
-//
-// function getInterchangeMode() {
-//     const row = db.prepare(`SELECT interchange_mode FROM dispatch_settings WHERE id = 1`).get();
-//     return (row?.interchange_mode ?? 0) === 1;
-// }
-//
-// function setInterchangeMode(enabled) {
-//     db.prepare(`UPDATE dispatch_settings SET interchange_mode = ? WHERE id = 1`).run(enabled ? 1 : 0);
-// }
+// dispatch_settings.interchange_mode is unused but kept: dropping a column rewrites the table.
 
-/**
- * Writes ops_mode onto an open session row.
- * Called by handleStart right after openSession.
- */
 function setSessionOpsMode(sessionId, mode) {
     db.prepare(`UPDATE ops_sessions SET ops_mode = ? WHERE id = ?`).run(mode, sessionId);
 }
 
-/**
- * Returns the ops_mode for a session ('standard' or 'interchange').
- */
 function getSessionOpsMode(sessionId) {
     const row = db.prepare(`SELECT ops_mode FROM ops_sessions WHERE id = ?`).get(sessionId);
     return row?.ops_mode ?? 'standard';
 }
 
-/**
- * Returns the most recently closed session for a guild, or null.
- */
 function getLastCompletedSession(guildId) {
     return db.prepare(`
         SELECT * FROM ops_sessions
@@ -889,10 +716,6 @@ function getLastCompletedSession(guildId) {
     `).get(guildId) || null;
 }
 
-/**
- * Records a single job completion and updates both session and lifetime stats.
- * legType: 'local' | 'hub_inbound' | 'hub_outbound' | 'interchange' | null
- */
 function recordJobCompletion({ sessionId, userId, jobId, jobType, departure, destination, carCount, cargo, wage, legType }) {
     const now = Date.now();
 
@@ -940,10 +763,6 @@ function recordJobCompletion({ sessionId, userId, jobId, jobType, departure, des
     `).run(userId, now);
 }
 
-/**
- * Adds car-miles to a player's session and lifetime totals.
- * Called from POST /stats-push for each resolved train→user.
- */
 function addCarMiles(sessionId, userId, carMiles) {
     const now = Date.now();
 
@@ -963,9 +782,6 @@ function addCarMiles(sessionId, userId, carMiles) {
     `).run(userId, carMiles, now);
 }
 
-/**
- * Returns all per-player stat rows for a session.
- */
 function getSessionStats(sessionId) {
     return db.prepare(`
         SELECT user_id, car_miles, jobs_completed, local_deliveries, hub_inbound, hub_outbound, interchange
@@ -974,9 +790,6 @@ function getSessionStats(sessionId) {
     `).all(sessionId);
 }
 
-/**
- * Returns career lifetime stats for a single user, or null.
- */
 function getUserLifetimeStats(userId) {
     return db.prepare(`
         SELECT car_miles, jobs_completed, local_deliveries, hub_inbound, hub_outbound, interchange
@@ -985,9 +798,6 @@ function getUserLifetimeStats(userId) {
     `).get(userId) || null;
 }
 
-/**
- * Returns all lifetime stat rows (for the career leaderboard).
- */
 function getAllLifetimeStats() {
     return db.prepare(`
         SELECT user_id, car_miles, jobs_completed, local_deliveries, hub_inbound, hub_outbound, interchange
@@ -996,9 +806,7 @@ function getAllLifetimeStats() {
     `).all();
 }
 
-// ===============================
 // EXPORTS
-// ===============================
 
 module.exports = {
     getOpsGateSnapshot,
@@ -1056,8 +864,6 @@ module.exports = {
     getRegistrationByTrainNumber,
     getHubStations,
     setHubStations,
-    // getInterchangeMode / setInterchangeMode: shelved with Interchange Mode above.
-    // setSessionOpsMode/getSessionOpsMode stay exported for the revival.
     setSessionOpsMode,
     getSessionOpsMode,
     getLastCompletedSession,

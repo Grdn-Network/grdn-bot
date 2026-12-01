@@ -40,12 +40,12 @@ module.exports = (client) => {
 
         sendLog(client, config.logChannel, embed);
 
-        // Send feedback DM — fire and forget, DMs may be closed
+        // Send feedback DM: fire and forget, DMs may be closed
         member.user.send({
             content:
-                `Hey ${member.user.username} — sorry to see you go from **GRDN Network**.\n\n` +
+                `Hey ${member.user.username}: sorry to see you go from **GRDN Network**.\n\n` +
                 `If you have a moment, we'd love to know why you left. ` +
-                `Your feedback helps us improve for everyone — no pressure though.`,
+                `Your feedback helps us improve for everyone: no pressure though.`,
             components: [
                 new ActionRowBuilder().addComponents(
                     new ButtonBuilder()

@@ -1,5 +1,5 @@
 // commands/ops/assign.js
-// /assign [train:] — opens a modal pre-filled with the current assignment.
+// /assign [train:]: opens a modal pre-filled with the current assignment.
 //   Staff:     must supply train: explicitly
 //   Non-staff: uses their registered train number
 
@@ -18,7 +18,7 @@ module.exports = {
         .setDescription('Set operational info for a train.')
         .addStringOption(opt =>
             opt.setName('train')
-               .setDescription('Train number (staff only — leave blank to use your registered train)')
+               .setDescription('Train number (staff only: leave blank to use your registered train)')
         ),
 
     async execute(interaction) {
@@ -26,7 +26,6 @@ module.exports = {
         const isStaff        = STAFF_ROLES.some(r => interaction.member.roles.cache.has(r));
         const requestedTrain = interaction.options.getString('train');
 
-        // ── Resolve train number ──────────────────────────────────────────────
         let train;
         if (isStaff) {
             if (!requestedTrain)
@@ -47,13 +46,11 @@ module.exports = {
             train = crew.trainNumber;
         }
 
-        // ── Pre-fill from existing assignment ─────────────────────────────────
         const existing = storage.getAssignmentByTrain(guildId, train) || {};
 
-        // ── Build modal ───────────────────────────────────────────────────────
         const modal = new ModalBuilder()
             .setCustomId(`assign_modal:${guildId}:${train}`)
-            .setTitle(`Train ${train} — Assignment`);
+            .setTitle(`Train ${train}: Assignment`);
 
         const make = (id, label, placeholder, val) =>
             new ActionRowBuilder().addComponents(

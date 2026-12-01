@@ -1,21 +1,9 @@
 // utils/dispatchEmbed.js
-// Single source of truth for the GRDN Operations embed.
-// Every command that reads or writes the embed goes through here,
-// so the DB and the Discord message are always in sync.
+// Single source of truth for the GRDN Operations embed; all reads/writes go through here.
 
 const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
 const db = require('../database/db');
 
-/**
- * Reads all dispatch_settings and returns a fully-built EmbedBuilder.
- * Sections (top → bottom):
- *   📋 Setup          — editable, static instructions
- *   📦 Required Mods  — editable, mod list with links
- *   📡 Remote Dispatch Setup — editable, RD username instructions
- *   Server Name / Server Password (inline)
- *   Remote Dispatch Link
- *   Remote Dispatch Password
- */
 function buildDispatchEmbed() {
     const s = db.prepare(`
         SELECT server_name, server_password, remote_link, remote_password,
@@ -42,7 +30,7 @@ function buildDispatchEmbed() {
             { name: '📡 Remote Dispatch Setup', value: s.rd_setup    || 'Not configured.', inline: false },
             { name: 'Server Name',             value: opsActive ? (s.server_name     || 'Not set') : '—', inline: true  },
             { name: 'Server Password',         value: opsActive ? (s.server_password || 'Not set') : '—', inline: true  },
-            { name: 'Remote Dispatch Link',    value: opsActive ? (s.remote_link     || 'Not set') : 'No operation started — check the Events tab for the next session.', inline: false },
+            { name: 'Remote Dispatch Link',    value: opsActive ? (s.remote_link     || 'Not set') : 'No operation started: check the Events tab for the next session.', inline: false },
             { name: 'Remote Dispatch Password', value: s.remote_password || 'GRDN',    inline: true  }
         )
         .setTimestamp();
@@ -118,10 +106,6 @@ function chunkFields(lines, baseName) {
     }));
 }
 
-/**
- * The button row that lives below the embed.
- * Returned as an array so it can be spread directly into components: [].
- */
 function buildDispatchComponents() {
     return [
         new ActionRowBuilder().addComponents(
@@ -137,11 +121,6 @@ function buildDispatchComponents() {
     ];
 }
 
-/**
- * Derives the GRDNConnect URL from a Remote Dispatch link.
- * e.g. grdn.grdnnetwork.com → https://grdn-connect.grdnnetwork.com
- * Returns null if the link isn't a recognised grdnnetwork.com subdomain.
- */
 function deriveDvConnectUrl(rdLink) {
     try {
         const raw = rdLink.trim();

@@ -6,7 +6,7 @@
 // Recording is silent and must never interrupt the interaction it is logging,
 // so every function here swallows its own errors.
 //
-// Read side: /activity (admin only). See grdn-bot issue #13.
+// Read side: /activity (admin only).
 
 const db = require('../database/db');
 const loggingConfig = require('../config/logging.json');
@@ -30,13 +30,6 @@ function feedChannelId() {
     return loggingConfig.activityChannel || loggingConfig.logChannel || null;
 }
 
-/**
- * Writes one activity row. Never throws.
- * @param {{ guildId?: string|null, userId: string, userTag?: string|null,
- *           kind: 'command'|'button'|'modal', name: string,
- *           detail?: string|null, channelId?: string|null,
- *           status: 'ok'|'error', error?: string|null }} entry
- */
 function record(entry) {
     try {
         db.prepare(`
@@ -60,7 +53,6 @@ function record(entry) {
     }
 }
 
-/** One compact feed line for an entry. */
 function formatLine(entry) {
     const when = `<t:${Math.floor(Date.now() / 1000)}:T>`;
     const what = entry.kind === 'command' ? `\`/${entry.name}\`` : `\`${entry.name}\``;
@@ -71,7 +63,6 @@ function formatLine(entry) {
     return line;
 }
 
-/** Queues an entry for the live feed. Never throws. */
 function mirror(client, entry) {
     try {
         if (!feedChannelId()) return;
@@ -83,7 +74,6 @@ function mirror(client, entry) {
     }
 }
 
-/** Packs queued lines into messages under the 2000-char cap and sends them. */
 function flush() {
     flushTimer = null;
     try {
@@ -116,7 +106,6 @@ function flush() {
     }
 }
 
-/** Records to the database and queues the line for the live feed. Never throws. */
 function capture(client, entry) {
     record(entry);
     mirror(client, entry);
@@ -134,7 +123,7 @@ const DISCORD_ERROR_TEXT = {
     50035: 'Discord rejected the message (invalid or too long)',
 };
 
-/** Plain-text description of an error for the feed line. Falls back to the raw message. */
+// Plain-text description of an error for the feed line; falls back to the raw message.
 function explainError(err) {
     try {
         const code = err?.code;
@@ -145,10 +134,6 @@ function explainError(err) {
     }
 }
 
-/**
- * Flattens a slash command's options into readable text, e.g. "name:MotherF".
- * Subcommand names are included as bare words. Never throws.
- */
 function describeOptions(interaction) {
     try {
         const parts = [];
@@ -171,9 +156,6 @@ function describeOptions(interaction) {
     }
 }
 
-/**
- * Flattens a modal submission's fields into readable text. Never throws.
- */
 function describeModalFields(interaction) {
     try {
         const parts = [];
@@ -186,10 +168,6 @@ function describeModalFields(interaction) {
     }
 }
 
-/**
- * Recent activity, newest first. Optional filters.
- * @param {{ userId?: string, name?: string, limit?: number }} opts
- */
 function query({ userId, name, limit = 15 } = {}) {
     try {
         const where = [];

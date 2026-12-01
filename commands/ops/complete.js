@@ -1,5 +1,5 @@
 // commands/ops/complete.js
-// /complete jobid: — complete a Derail Valley job via GRDNConnect.
+// /complete jobid: complete a Derail Valley job via GRDNConnect.
 // Available to all crew. Failures are shown only to the user who ran the command.
 
 const { SlashCommandBuilder } = require('discord.js');
@@ -34,12 +34,12 @@ module.exports = {
 
         const jobId = interaction.options.getString('jobid');
 
-        // Defer ephemeral — failures stay hidden. Success deletes this and sends a
+        // Defer ephemeral: failures stay hidden. Success deletes this and sends a
         // public follow-up so the channel sees the completed job.
         await interaction.deferReply({ ephemeral: true });
 
         const fail = async (msg) => {
-            return interaction.editReply(msg);          // ephemeral — only visible to caller
+            return interaction.editReply(msg);          // ephemeral: only visible to caller
         };
 
         try {

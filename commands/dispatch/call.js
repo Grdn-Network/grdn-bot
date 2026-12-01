@@ -1,5 +1,5 @@
 // commands/dispatch/call.js
-// /call train: — dispatch pages a train crew.
+// /call train: dispatch pages a train crew.
 //
 // Two-layer notification:
 //   1. Immediate text ping in the current channel (Discord notification).
@@ -14,7 +14,7 @@ const { hasAnyRole }  = require('../../utils/permissions');
 const { STAFF_ROLES } = require('../../config');
 const storage = require('../../database/storage');
 
-// voiceAlert is optional — if @discordjs/voice isn't installed the text ping
+// voiceAlert is optional: if @discordjs/voice isn't installed the text ping
 // still works and this just logs a warning.
 let alertTrain;
 try {
@@ -52,13 +52,11 @@ module.exports = {
             });
         }
 
-        // ── 1. Immediate text ping ────────────────────────────────────────────
         const mentions = crew.map(c => `<@${c.userId}>`).join(' ');
         await interaction.reply({
-            content: `📻 ${mentions} — **Train ${train}**, contact dispatch.`,
+            content: `📻 ${mentions}: **Train ${train}**, contact dispatch.`,
         });
 
-        // ── 2. Voice alert — join their VC and play stitched clip (fire and forget) ──
         if (alertTrain) {
             alertTrain(interaction.guild, train).catch(err => {
                 console.error('[call] Voice alert failed:', err.message);

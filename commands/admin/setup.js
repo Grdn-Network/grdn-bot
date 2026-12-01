@@ -36,7 +36,7 @@ module.exports = {
             .addFields(
                 {
                     name: '🗓️ New here? Start with the server tabs.',
-                    value: 'At the top of the server you\'ll find **Events** — that\'s where upcoming operations are listed. Click the server name to find **Channels & Roles** where you can see what\'s available and grab your roles.',
+                    value: 'At the top of the server you\'ll find **Events**: that\'s where upcoming operations are listed. Click the server name to find **Channels & Roles** where you can see what\'s available and grab your roles.',
                 },
                 {
                     name: 'Operations are event-based.',
@@ -44,7 +44,7 @@ module.exports = {
                 },
                 {
                     name: 'When you join:',
-                    value: '(Generally)\nFind a locomotive anywhere on the map.\nSet your train number using `/setcrew` in Discord — you need a "Preferred Name". Afterwards you can use the in game comms radio!\n\nJump into Ops Radio East and let the controller know where you are and what you\'re doing.\n\nGenerally you will want to snag a train, use `/setcrew` or radio and contact dispatch.\n\nIf nobody is controlling your area, you\'re in Dark Territory — grab a job and go, just watch your surroundings.',
+                    value: '(Generally)\nFind a locomotive anywhere on the map.\nSet your train number using `/setcrew` in Discord: you need a "Preferred Name". Afterwards you can use the in game comms radio!\n\nJump into Ops Radio East and let the controller know where you are and what you\'re doing.\n\nGenerally you will want to snag a train, use `/setcrew` or radio and contact dispatch.\n\nIf nobody is controlling your area, you\'re in Dark Territory: grab a job and go, just watch your surroundings.',
                 },
                 {
                     name: 'First time using GRDNConnect?',
@@ -60,11 +60,11 @@ module.exports = {
                 },
                 {
                     name: 'Comms',
-                    value: 'For information on communication structure, examples, and other specifics — a read on the Core tab in the SOP is highly advised, but you should pick this up by listening for a few seconds in the operation.',
+                    value: 'For information on communication structure, examples, and other specifics: a read on the Core tab in the SOP is highly advised, but you should pick this up by listening for a few seconds in the operation.',
                 },
                 {
                     name: 'Full SOP',
-                    value: '[Located here](https://www.grdnnetwork.com/grdn/sop) if you want to go deeper on anything.\n\n<@&1474628430149718141> Most of what you need you\'ll pick up by playing. Once you earn <@&1474628279213228204> after your first op, Core in the SOP is worth a read — it covers everything crew members run into every operation. The rest is there when you want it. None of it is required to be read per-say.',
+                    value: '[Located here](https://www.grdnnetwork.com/grdn/sop) if you want to go deeper on anything.\n\n<@&1474628430149718141> Most of what you need you\'ll pick up by playing. Once you earn <@&1474628279213228204> after your first op, Core in the SOP is worth a read: it covers everything crew members run into every operation. The rest is there when you want it. None of it is required to be read per-say.',
                 },
             );
 

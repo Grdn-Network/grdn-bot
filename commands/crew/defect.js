@@ -1,5 +1,5 @@
 // commands/crew/defect.js
-// /defect — toggle hotbox / defect alert announcements for yourself.
+// /defect: toggle hotbox / defect alert announcements for yourself.
 //
 // Default: OFF. When ON, the bot will join your voice channel and play an
 // audio alert whenever GRDNConnect detects a defect on your train.
