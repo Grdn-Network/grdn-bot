@@ -1,16 +1,9 @@
 // events/scamScanner.js
-// Anti-scam message scanner. NEWCOMER role is the trust boundary; frequency
-// (same message bursting across channels within a minute) escalates to high.
-//
-// Tiers (newcomers):
-//   medium: a link anywhere, or media outside the whitelisted channels
-//           (#media / #off-topic). Delete + short timeout + hold for reinstate + alert.
-//   high:   scam text, mentions/pings, or a burst (same message across >=2
-//           channels within a minute). Delete all copies + long timeout + hold + alert.
-// Non-newcomers are only caught by the burst / @everyone path (compromised
-// established accounts). Staff are skipped while STAFF_EXEMPT is true.
-// Every moderation action DMs the user a reassurance that an admin is reviewing
-// it and it will be restored if nothing is wrong.
+// Anti-scam scanner for the NEWCOMER trust boundary. Newcomers: medium (a link, or media
+// outside #media/#off-topic) = delete + short timeout; high (scam text, pings, or a burst
+// across >=2 channels in a minute) = delete all copies + long timeout. Both hold for
+// reinstate and alert. Non-newcomers hit only the burst/@everyone path. Staff skipped when
+// STAFF_EXEMPT. Every action DMs the user that an admin will review and restore it.
 
 const {
     EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle,
@@ -53,7 +46,6 @@ module.exports = (client) => {
 
             const isNewcomer = hasAnyRole(member, NEWCOMER_ROLE);
 
-            // ── signals ──────────────────────────────────────────────────
             const content = message.content || '';
             const hasLink = LINK_RE.test(content);
             const hasScam = SCAM_RE.test(content);
@@ -67,7 +59,6 @@ module.exports = (client) => {
             const mentionsLfg = message.mentions.roles.has(LFG_ROLE) || content.includes(`<@&${LFG_ROLE}>`);
             const inMediaChannel = MEDIA_CHANNELS.includes(message.channelId);
 
-            // ── burst detection ──────────────────────────────────────────
             const now = Date.now();
             const hash = hashContent(message);
             while (recent.length && now - recent[0].ts > SCAM_BURST_WINDOW_MS) recent.shift();
@@ -76,7 +67,6 @@ module.exports = (client) => {
             const distinctChannels = new Set(sameContent.map(r => r.channelId));
             const isBurst = distinctChannels.size >= SCAM_BURST_THRESHOLD;
 
-            // ── tier decision ────────────────────────────────────────────
             let tier = null; // 'low' | 'medium' | 'high'
             const reasons = [];
 

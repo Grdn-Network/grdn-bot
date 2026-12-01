@@ -52,13 +52,11 @@ module.exports = {
             });
         }
 
-        // ── 1. Immediate text ping ────────────────────────────────────────────
         const mentions = crew.map(c => `<@${c.userId}>`).join(' ');
         await interaction.reply({
             content: `📻 ${mentions}: **Train ${train}**, contact dispatch.`,
         });
 
-        // ── 2. Voice alert: join their VC and play stitched clip (fire and forget) ──
         if (alertTrain) {
             alertTrain(interaction.guild, train).catch(err => {
                 console.error('[call] Voice alert failed:', err.message);

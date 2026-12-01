@@ -31,7 +31,6 @@ module.exports = {
 
         const discordId = interaction.user.id;
 
-        // ── Already linked to this user → idempotent success ─────────────────
         const existing = storage.getSteamLink(steamId);
         if (existing?.discordId === discordId) {
             return interaction.reply({
@@ -40,7 +39,6 @@ module.exports = {
             });
         }
 
-        // ── Claimed by a different user ───────────────────────────────────────
         if (existing && existing.discordId !== discordId) {
             return interaction.reply({
                 content: '❌ This Steam account is already linked to a different Discord user. Ask an admin if this is wrong.',
@@ -48,7 +46,6 @@ module.exports = {
             });
         }
 
-        // ── Clicker already linked to a different Steam ID ───────────────────
         // One Steam link per Discord account. Drop the new link so the prompt
         // stays open for its real owner.
         const ownLink = storage.getSteamLinkByDiscord(discordId);
@@ -61,11 +58,9 @@ module.exports = {
             });
         }
 
-        // ── Store the link ────────────────────────────────────────────────────
         storage.setSteamLink(steamId, discordId);
         console.log(`[SteamLink] Linked Steam ${steamId} → Discord ${discordId} (${interaction.user.username})`);
 
-        // ── Update crew registration if they have one ─────────────────────────
         const crew = storage.getCrewRaw(discordId);
         if (crew && trainNumber) {
             const newLocoType = locoType || crew.loco_type || null;
@@ -84,7 +79,6 @@ module.exports = {
             ).catch(() => {});
         }
 
-        // ── Update the embed: show it's claimed ──────────────────────────────
         const originalEmbed = interaction.message.embeds[0];
         const updatedEmbed  = EmbedBuilder.from(originalEmbed)
             .setTitle('✅ Account linked')

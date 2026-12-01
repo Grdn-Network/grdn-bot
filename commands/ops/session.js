@@ -1,11 +1,6 @@
 // commands/ops/session.js
-// /session action:[start|end|jobs|board|embed]
-//
-//   start: open official ops session, sync embed from GRDNConnect
-//   end  : close session, save hours, reset nicknames
-//   jobs : list active DV jobs
-//   board: force-post a fresh Train Board
-//   embed: post or restore the Operations dispatch embed
+// /session action:[start|end|jobs|board|embed]. Manages the ops session: open/close,
+// list jobs, refresh the Train Board, post the dispatch embed.
 
 const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
 const fetch    = require('node-fetch');
@@ -87,9 +82,7 @@ module.exports = {
     canStartSession,
 };
 
-// ─────────────────────────────────────────────────────────────────────────────
 // HANDLERS
-// ─────────────────────────────────────────────────────────────────────────────
 
 // Who can open an ops session. Hosts and admins only; Controller Qual (dispatch)
 // does not. All sessions are official.
@@ -97,28 +90,23 @@ function canStartSession(member) {
     return hasAnyRole(member, [ADMIN_ROLE, HOST_ROLE]);
 }
 
-// ── start ─────────────────────────────────────────────────────────────────────
 
 async function syncEmbedFromMod(guild) {
-    // Step 1: mark ops active immediately.
-    // Do this first so the embed shows correctly even if the game is offline.
+    // Mark ops active first, so the embed shows even if the game is offline.
     db.prepare(`
         INSERT OR IGNORE INTO dispatch_settings (id, server_name, server_password, remote_link, remote_password)
         VALUES (1, 'Not set', 'Not set', 'Not set', 'GRDN')
     `).run();
     db.prepare(`UPDATE dispatch_settings SET ops_active = 1 WHERE id = 1`).run();
 
-    // Step 2: resolve the GRDNConnect URL.
-    // Prefer a Remote Dispatch link (e.g. grdn.grdnnetwork.com → grdn-connect.grdnnetwork.com).
-    // If none is set or it can't be derived, fall back to the stored tunnel URL.
+    // Resolve the GRDNConnect URL: prefer the Remote Dispatch link, else the stored tunnel.
     const stored  = db.prepare(`SELECT remote_link FROM dispatch_settings WHERE id = 1`).get();
     const rdLink  = stored?.remote_link;
     const derived = (rdLink && rdLink !== 'Not set') ? deriveDvConnectUrl(rdLink) : null;
     const connectUrl = derived ?? storage.getDvBaseUrl();
     if (connectUrl) storage.setDvUrl(connectUrl);
 
-    // Step 3: try to fetch server name / password (and interchange mode) from GRDNConnect.
-    // A failure here is non-fatal: session is already marked active.
+    // Fetch server name/password from GRDNConnect; non-fatal, the session is already active.
     let serverName, password, gameStatus;
     let interchangeMode = false;
 
@@ -139,7 +127,7 @@ async function syncEmbedFromMod(guild) {
         gameStatus = 'unreachable';
     }
 
-    // Step 4: write whatever info was returned into the DB.
+    // Write whatever info was returned into the DB.
     if (serverName) {
         db.prepare(`UPDATE dispatch_settings SET server_name     = ? WHERE id = 1`).run(serverName);
     } else {
@@ -155,7 +143,7 @@ async function syncEmbedFromMod(guild) {
     if (rdLink && rdLink !== 'Not set')
         db.prepare(`UPDATE dispatch_settings SET remote_link = ? WHERE id = 1`).run(rdLink);
 
-    // Step 5: push the updated embed to Discord.
+    // Push the updated embed to Discord.
     const embedRow = db.prepare(`SELECT message_id FROM dispatch_embed WHERE id = 1`).get();
     if (!embedRow) return { status: '✅ Session open: no embed posted yet (run `/operembed`).', interchangeMode };
 
@@ -185,9 +173,8 @@ async function handleStart(interaction) {
         });
     }
 
-    // Block starting a new op while one is already running. Starting would
-    // orphan-close the live session and wipe the embed info, which has been
-    // abused. The current op must be ended first (End Operation).
+    // Block a second op: starting one would orphan-close the live session and wipe the
+    // embed info. End the current op first.
     if (storage.getActiveSession(interaction.guild.id)) {
         return interaction.reply({
             content: '❌ An operation is already running. End it first with **End Operation** before starting a new one.',
@@ -195,14 +182,9 @@ async function handleStart(interaction) {
         });
     }
 
-    // ── Resolve the clicker's Cloudflare tunnel ───────────────────────────────
-    // Whoever clicks Start Op IS the host for this session: their tunnel is used.
-    // host-tunnels.json: { "discordUserId": "tunnelName", ... }
-    // "red" → Remote Dispatch: https://red.grdnnetwork.com
-    //       → GRDNConnect:     https://red-connect.grdnnetwork.com
-    // Checked before the session opens. A host with no tunnel is told to get one
-    // instead of getting a session the bot can't reach (or that pushes this
-    // session's token to the previous host).
+    // The clicker is the host: use their tunnel from host-tunnels.json
+    // ({ discordUserId: tunnelName }). No tunnel means the bot can't reach their game,
+    // so refuse rather than open a session that pushes this token to the previous host.
     let tunnelName;
     try {
         const tunnelsPath = path.join(__dirname, '../../host-tunnels.json');
@@ -239,15 +221,9 @@ async function handleStart(interaction) {
     const hostResolved = isTunnelUrl(connectUrl);
     if (hostResolved) storage.setDvUrl(connectUrl);
 
-    // ── Push bot URL, tokens and live crew channels to GRDNConnect ───────────
-    // A fresh host token is minted here, so this push is unconditional.
-    //
-    // Run the push and the embed sync concurrently so their host round-trips do not
-    // stack against the deferReply, then surface a failed push below. The push used
-    // to be fire-and-forget, so a refused or unreachable push left /session start
-    // reporting success while radio and voice were silently dead. The push resolver
-    // reports failure in its result rather than rejecting, but guard it anyway so a
-    // thrown push cannot turn a started session into a command error.
+    // Push bot URL, a freshly minted token and the crew channels to GRDNConnect, alongside
+    // the embed sync so the round-trips don't stack against deferReply. A failed push is
+    // surfaced below (a silent failure leaves radio and voice dead while start looks fine).
     const [pushResult, { status: embedStatus }] = await Promise.all([
         hostResolved
             ? pushSessionConfig(interaction.guild, { mint: true, reason: 'session start' })
@@ -303,10 +279,8 @@ async function handleStart(interaction) {
     });
 }
 
-// Turns a failed session-config push into a line appended to the /session start
-// reply, so a refused or unreachable host is visible to whoever opened the session
-// instead of only in the VPS console. Returns '' on success. Carries no token or
-// URL value, only field names, so it is safe to show in Discord.
+// A failed session-config push as a line for the /session start reply, so the opener
+// sees a refused or unreachable host. Returns '' on success. No token or URL, safe to show.
 function pushWarning(result) {
     if (!result || result.pushed) return '';
     if (result.status === 403)
@@ -322,14 +296,11 @@ function pushWarning(result) {
     return '';
 }
 
-// ── end ───────────────────────────────────────────────────────────────────────
-
 async function handleEnd(interaction) {
     const guild = interaction.guild;
     const now   = Date.now();
 
-    // Fetch the active session up front: it drives both the permission check
-    // (the person who started this op may end it) and the cleanup below.
+    // Needed for both the permission check (the starter may end their own op) and cleanup.
     const activeSession = storage.getActiveSession(guild.id);
 
     // Who may end an op: staff and DVMP Command can end any op; the person who
@@ -345,14 +316,12 @@ async function handleEnd(interaction) {
 
     await interaction.reply({ content: '🔄 Closing ops session and resetting nicknames…', flags: 64 });
 
-    // Capture participants BEFORE closing: closeSession wipes session_crew
+    // Capture participants before closing: closeSession wipes session_crew.
     const participants  = activeSession ? storage.getSessionCrew(activeSession.id) : [];
 
-    // Build the unified reset set: session_crew participants + anyone in the crew DB
-    // who has a train number set. The second group catches people who ran /setcrew
-    // before the session opened: enrollIfSessionActive is a no-op when no session is
-    // active, so those users never land in session_crew, but their nickname is still
-    // formatted with a train number and needs to be cleared on end-op.
+    // Reset set: session_crew participants plus any crew with a train number, which
+    // catches people who ran /setcrew before the op opened (never enrolled, but their
+    // nickname still carries a train number to clear).
     const allCrew = storage.getAllCrew(guild.id);
     const toReset = new Map(); // userId → preferredName
 
@@ -403,10 +372,8 @@ async function handleEnd(interaction) {
         console.error('[session end] close ops channels failed:', err.message);
     }
 
-    // Mark op inactive + refresh dispatch embed.
-    // The Remote Dispatch password is not hidden when ops are inactive (unlike the
-    // server name/password), so reset it to the default instead of leaving the last
-    // session's password on public display.
+    // Mark op inactive and refresh the embed. The RD password stays visible when ops are
+    // inactive, so reset it to default rather than leave the last session's on display.
     try {
         db.prepare(`UPDATE dispatch_settings SET ops_active = 0, remote_password = 'GRDN' WHERE id = 1`).run();
         const embedRow = db.prepare(`SELECT message_id FROM dispatch_embed WHERE id = 1`).get();
@@ -445,8 +412,6 @@ async function handleEnd(interaction) {
         flags: 64,
     });
 }
-
-// ── jobs ──────────────────────────────────────────────────────────────────────
 
 async function handleJobs(interaction) {
     const baseUrl = storage.getDvBaseUrl();
@@ -488,8 +453,6 @@ async function handleJobs(interaction) {
     }
 }
 
-// ── board ─────────────────────────────────────────────────────────────────────
-
 async function handleBoard(interaction) {
     await interaction.reply({ content: '📨 Sending new Train Board…', flags: 64 });
 
@@ -501,7 +464,6 @@ async function handleBoard(interaction) {
     return interaction.editReply('✅ New Train Board sent.');
 }
 
-// ── embed ─────────────────────────────────────────────────────────────────────
 
 async function handleEmbed(interaction) {
     if (!hasAnyRole(interaction.member, [ADMIN_ROLE, HOST_ROLE, DVMP_COMMAND_ROLE])) {

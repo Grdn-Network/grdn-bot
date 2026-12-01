@@ -1,12 +1,6 @@
 // commands/ops/jobs.js
-// /jobs filter:[all|accepted|assigned]
-//
-//   all     : every job currently in the session
-//   accepted: jobs that are in-progress (InProgress state)
-//   assigned: jobs grouped by which loco they're attached to
-//
-// Queries the running DV game via GRDNConnect (/jobs and /locos endpoints).
-// Available to all crew. Reply is public so the whole channel can see it.
+// /jobs filter:[all|accepted|assigned]: lists the running game's jobs via GRDNConnect.
+// Available to all crew; the reply is public.
 
 const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
 const fetch   = require('node-fetch');
@@ -17,7 +11,6 @@ const { cfAccessHeaders } = require('../../utils/hostConnect');
 
 const FETCH_TIMEOUT_MS = 8000;
 
-// ── Type / state mappings ──────────────────────────────────────────────────────
 
 const JOB_TYPE_LABELS = {
     ShuntingUnload: 'Unload',
@@ -57,7 +50,6 @@ function stateEmoji(state) {
     }
 }
 
-// ── Format helpers ─────────────────────────────────────────────────────────────
 
 function fmtJobLine(job) {
     // e.g. "🟢 `HB-SU-27` | Unload | HB → SM"
@@ -92,7 +84,6 @@ function chunkLines(lines, limit = 1024) {
     return chunks;
 }
 
-// ── Command ────────────────────────────────────────────────────────────────────
 
 module.exports = {
     data: new SlashCommandBuilder()
@@ -123,7 +114,6 @@ module.exports = {
         await interaction.deferReply();
 
         try {
-            // ── all / accepted ─────────────────────────────────────────────────
             if (filter === 'all' || filter === 'accepted') {
                 const res = await fetch(`${baseUrl}/jobs`, { headers: cfAccessHeaders(), timeout: FETCH_TIMEOUT_MS });
                 if (!res.ok)
@@ -162,7 +152,6 @@ module.exports = {
 
                 return interaction.editReply({ embeds: [embed] });
 
-            // ── assigned ───────────────────────────────────────────────────────
             } else {
                 const res = await fetch(`${baseUrl}/locos`, { headers: cfAccessHeaders(), timeout: FETCH_TIMEOUT_MS });
                 if (!res.ok)

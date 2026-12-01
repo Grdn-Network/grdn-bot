@@ -1,28 +1,8 @@
 // utils/opsGate.js
-// Opens and closes the ops channels with the session. /session start opens them,
-// end and the stale auto-close close them, and startup re-applies the right state
-// from whether a session is active, so a crash cannot leave them open.
-//
-// Scope: #ops-chat plus the voice channels under the ops category. Crew VCs exist
-// only during an open op and /crewvc refuses while closed, so there are none to gate
-// when closed; only the persistent channels are touched.
-//
-// Closing records, per channel, the pre-close state (allow / deny / neutral) of each
-// gated permission on every overwrite it will touch: @everyone, any non-staff role
-// that already allows a gated permission (a role allow beats the @everyone deny, so
-// it has to be denied too), the staff roles and the bot. That snapshot is persisted,
-// so a restart mid-op can still restore. Closing then denies the gated bits on
-// @everyone and the allowers and grants them to staff and the bot. Opening restores
-// each recorded bit to its prior state, touching only those bits, so a channel's own
-// setup (for example a members-only view that protects the newcomer boundary, or an
-// overwrite added by hand while closed) is preserved. The snapshot's presence is the
-// "closed" flag, which makes close and open idempotent across restarts.
-//
-// Closing posts a notice in #ops-chat and opening deletes it; the message id is persisted
-// so a repeat close or a hand-deleted notice is reconciled rather than duplicated.
-//
-// Editing channel overwrites needs Manage Roles (the "Manage Permissions" right),
-// not just Manage Channels.
+// Opens/closes the ops channels (#ops-chat + ops-category voice) with the session; startup
+// re-applies state so a crash can't leave them open. Close persists a per-bit snapshot of
+// each touched overwrite and restores exactly that on open, so a channel's own setup
+// survives (snapshot presence = the "closed" flag). Editing overwrites needs Manage Roles.
 
 const { ChannelType } = require('discord.js');
 const storage = require('../database/storage');

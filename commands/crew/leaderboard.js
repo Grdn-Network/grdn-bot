@@ -39,7 +39,6 @@ module.exports = {
     }
 };
 
-// ── Hours leaderboard (existing behaviour) ─────────────────────────────────────
 
 async function showHours(interaction) {
     const crew = storage.getAllCrew(interaction.guild.id);
@@ -86,7 +85,6 @@ async function showHours(interaction) {
     return interaction.editReply({ embeds: [embed] });
 }
 
-// ── Career stats leaderboard ───────────────────────────────────────────────────
 
 async function showStats(interaction) {
     const allStats = storage.getAllLifetimeStats();

@@ -1,20 +1,6 @@
 // utils/sessionConfig.js
-// Builds and pushes /session-config to the host's GRDNConnect.
-//
-// One place decides what a host is told and when, so change detection and cadence
-// live on the bot rather than in the mod. The mod stores what it is given; it
-// never polls for any of it.
-//
-// What a host is sent:
-//   botUrl      : BOT_PUBLIC_URL, where the mod sends its own requests
-//   secret      : the host token. Opens every endpoint. Stays on the host.
-//   channels    : the crew voice channels, in Discord order
-//
-// When:
-//   /session start            forced, with a freshly minted token
-//   crew VC added/removed/renamed   on the Discord event, skipped if nothing changed
-//   RECONCILE_MS              forced, so a host that restarted mid-session and lost
-//                             its config gets it back without anyone noticing
+// Builds and pushes /session-config to the host's GRDNConnect: change detection and
+// cadence live here, not in the mod, which only stores what it is given.
 const fetch = require('node-fetch');
 const { ChannelType } = require('discord.js');
 const { CREW_VC_CATEGORY_ID } = require('../config');
@@ -24,12 +10,10 @@ const storage = require('../database/storage');
 
 const PUSH_TIMEOUT_MS = 3000;
 
-// Last payload a host accepted, keyed by its connect URL, so an unchanged push
-// costs a Map lookup instead of a request. Cleared on any failure, because a host
-// that rejected or missed a push must be told again.
+// Last payload a host accepted, keyed by connect URL, so an unchanged push is a Map
+// lookup. Cleared on any failure, so a host that missed a push is told again.
 const lastPushed = new Map();
 
-// The crew voice channels as the mod should see them: Discord order, name + id.
 function crewChannels(guild) {
     return [...guild.channels.cache.values()]
         .filter(ch => ch.parentId === CREW_VC_CATEGORY_ID && ch.type === ChannelType.GuildVoice)
@@ -37,29 +21,20 @@ function crewChannels(guild) {
         .map(ch => ({ name: ch.name, vcId: ch.id }));
 }
 
-// Tokens are deliberately not part of this. They only change when minted, and a
-// mint always forces a push.
+// Tokens are left out: they change only when minted, and a mint always forces a push.
 function fingerprint(botUrl, channels) {
     return JSON.stringify([botUrl, channels]);
 }
 
-// True when this channel is one the mod cares about, so unrelated channel edits
-// across the server do not trigger a push.
+// A crew VC under the ops category, so unrelated channel edits do not trigger a push.
 function isCrewChannel(channel) {
     return channel?.parentId === CREW_VC_CATEGORY_ID
         && channel?.type === ChannelType.GuildVoice;
 }
 
-/**
- * Push session config to the host, unless nothing has changed.
- *
- * @param {Guild}   guild
- * @param {object}  [opts]
- * @param {boolean} [opts.force] push even when the payload is unchanged
- * @param {boolean} [opts.mint]  mint a fresh token pair first (implies force)
- * @param {string}  [opts.reason] shown in the log line
- * @returns {Promise<{pushed: boolean, skipped?: string, error?: string, status?: number}>}
- */
+// Push session config to the host unless nothing changed. opts: force (push even if
+// unchanged), mint (fresh token pair, implies force), reason (log line). Returns
+// { pushed, skipped?, error?, status? }.
 async function pushSessionConfig(guild, { force = false, mint = false, reason = '' } = {}) {
     const connectUrl = storage.getDvBaseUrl();
     if (!connectUrl) return { pushed: false, skipped: 'no host tunnel' };
@@ -73,8 +48,8 @@ async function pushSessionConfig(guild, { force = false, mint = false, reason = 
     let tokens = mint ? sessionAuth.mintTokens() : sessionAuth.currentTokens();
     if (mint) force = true;
 
-    // No live token means the bot restarted mid-session, so whatever the host holds
-    // is already dead. Mint and tell it, whatever the fingerprint says.
+    // No live token means the bot restarted mid-session, so the host's copy is dead:
+    // mint and force regardless of the fingerprint.
     if (!tokens.hostToken) {
         tokens = sessionAuth.mintTokens();
         force  = true;
@@ -111,16 +86,14 @@ async function pushSessionConfig(guild, { force = false, mint = false, reason = 
         console.log(`[SessionConfig] Pushed to host: ${channels.length} channel(s)${why}`);
         return { pushed: true };
     } catch (err) {
-        // Unknown host state. Drop the fingerprint so the next attempt pushes rather
-        // than deciding nothing changed.
+        // Unknown host state: drop the fingerprint so the next attempt pushes.
         lastPushed.delete(connectUrl);
         console.warn(`[SessionConfig] Could not reach host${why}: ${err.message}`);
         return { pushed: false, error: err.message };
     }
 }
 
-// Forget what a host is believed to hold, so the next push is unconditional.
-// Call when a host may have restarted.
+// Forget what a host holds, so the next push is unconditional. Call after a host restart.
 function forgetHost(connectUrl) {
     if (connectUrl) lastPushed.delete(connectUrl);
     else            lastPushed.clear();

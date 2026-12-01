@@ -30,7 +30,6 @@ module.exports = {
         const member       = interaction.member;
         const voiceChannel = member.voice.channel;
 
-        // ── Already in a Crew VC → refresh the name ───────────────────────────
         if (voiceChannel) {
             const vc = storage.getCrewVCByChannel(voiceChannel.id);
             if (vc) {
@@ -50,7 +49,6 @@ module.exports = {
             }
         }
 
-        // ── Not in a Crew VC → create one ─────────────────────────────────────
         const guildId  = interaction.guild.id;
         const existing = storage.getCrewVCs(guildId);
 

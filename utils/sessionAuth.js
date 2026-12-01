@@ -1,13 +1,7 @@
 // utils/sessionAuth.js
-// Per-session auth token for GRDNConnect -> bot requests.
-//
-// One host token is minted per session, held only by the host's game and opening
-// every endpoint. Clients never call the bot directly: every player action relays
-// through the host, which calls the bot with the host token.
-//
-// In-memory by design: the token lives only for the running process. A bot restart
-// mid-session drops it, and the next config push mints a fresh one and sends it to
-// the host. Fine for ops-length sessions.
+// Per-session host token for GRDNConnect -> bot requests. One token per session opens
+// every endpoint; clients never call the bot directly, they relay through the host.
+// In-memory by design: a restart drops it and the next config push mints a fresh one.
 const crypto = require('crypto');
 
 // Only one ops session runs at a time per server, so one token is enough.
