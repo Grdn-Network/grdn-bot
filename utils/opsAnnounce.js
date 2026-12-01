@@ -1,12 +1,13 @@
 // utils/opsAnnounce.js
 // Posts the start-of-op announcement to #dvmp-announcements: pings the right notify
-// role, links the current or next scheduled event if there is one, and points at
-// #ops-info (the dispatch channel) where the server details and mod list live.
+// role plus the event's own ping role, links the event, and points at #ops-info (the
+// dispatch channel) where the server details and mod list live.
 //
-// Base ping is by event family: a "GRDN SPEC OPS" event pings DV SpecOps, everything
-// else pings @dv notified. The event's own role (CR, CBT, FS...) is added later by the
-// event-role feature; extraRoleIds keeps that a one-line change. OPS_ANNOUNCE_SILENT
-// renders the announcement live but notifies nobody, for a rehearsal.
+// The event is the active one, else one starting within 2 hours, resolved by the shared
+// findSessionEvent so the link and the ping always match; /session start can pass an
+// override. Base ping is by family: a "GRDN SPEC OPS" event pings DV SpecOps, every
+// other ops event pings @dv notified. OPS_ANNOUNCE_SILENT renders it live but notifies
+// nobody, for a rehearsal.
 //
 // Skips silently if OPS_ANNOUNCE_CHANNEL_ID is unset or the channel is gone.
 
@@ -14,38 +15,23 @@ const {
     OPS_ANNOUNCE_CHANNEL_ID, DV_NOTIFIED_ROLE_ID, DV_SPECOPS_ROLE_ID,
     OPS_ANNOUNCE_SILENT, DISPATCH_CHANNEL_ID,
 } = require('../config');
+const storage = require('../database/storage');
+const { findSessionEvent } = require('./opsEvent');
 
-function resolvePingRoles(event, extraRoleIds) {
+// Base notify role by family, plus the event's own bound role when it has one.
+function resolvePingRoles(event) {
     const base = event && /^GRDN SPEC OPS/i.test(event.name) ? DV_SPECOPS_ROLE_ID : DV_NOTIFIED_ROLE_ID;
-    return [base, ...extraRoleIds].filter(Boolean);
+    const bound = event ? storage.getEventRole(event.id)?.roleId : null;
+    return [base, bound].filter(Boolean);
 }
 
-const EVENT_LOOKAHEAD_MS = 2 * 60 * 60 * 1000;
-
-// The active event, else a scheduled one starting within the next 2 hours, else null.
-// Without the window, an op on a quiet day would link a days-away event.
-async function findEvent(guild) {
-    try {
-        const events = [...(await guild.scheduledEvents.fetch()).values()];
-        const ongoing = events.find(e => e.status === 2); // Active
-        if (ongoing) return ongoing;
-        const cutoff = Date.now() + EVENT_LOOKAHEAD_MS;
-        return events
-            .filter(e => e.status === 1 && e.scheduledStartTimestamp && e.scheduledStartTimestamp <= cutoff)
-            .sort((a, b) => a.scheduledStartTimestamp - b.scheduledStartTimestamp)[0] || null;
-    } catch (err) {
-        console.error('[opsAnnounce] event lookup failed:', err.message);
-        return null;
-    }
-}
-
-async function postOpsAnnouncement(guild, extraRoleIds = []) {
+async function postOpsAnnouncement(guild, overrideEvent = null) {
     if (!OPS_ANNOUNCE_CHANNEL_ID) return;
     const channel = guild.channels.cache.get(OPS_ANNOUNCE_CHANNEL_ID);
     if (!channel) return;
 
-    const event = await findEvent(guild);
-    const roleIds = resolvePingRoles(event, extraRoleIds);
+    const event = overrideEvent || await findSessionEvent(guild);
+    const roleIds = resolvePingRoles(event);
     const pings = roleIds.map(id => `<@&${id}>`).join(' ');
     const eventLine = event ? `\n${event.url}` : '';
 

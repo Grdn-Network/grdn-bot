@@ -181,6 +181,26 @@ db.prepare(`
     )
 `).run();
 
+// Event ping roles: maps a scheduled-event id to the role pinged for that event.
+// Several events (a recurring one, or same-title one-offs) can map to one role.
+db.prepare(`
+    CREATE TABLE IF NOT EXISTS event_roles (
+        event_id   TEXT PRIMARY KEY,
+        role_id    TEXT,
+        role_name  TEXT,
+        created_at INTEGER NOT NULL
+    )
+`).run();
+
+// Titles already asked about in #hosting but not yet answered, so a restart does not
+// re-prompt an ignored event. Cleared when the title is answered.
+db.prepare(`
+    CREATE TABLE IF NOT EXISTS event_prompts (
+        title      TEXT PRIMARY KEY,
+        created_at INTEGER NOT NULL
+    )
+`).run();
+
 // Assignments table (train → assignment info)
 db.prepare(`
     CREATE TABLE IF NOT EXISTS assignments (
@@ -428,6 +448,48 @@ function setOpsGateSnapshot(guildId, data) {
 
 function clearOpsGateSnapshot(guildId) {
     db.prepare(`DELETE FROM ops_gate_snapshot WHERE guild_id = ?`).run(guildId);
+}
+
+// ===============================
+// EVENT PING ROLES
+// ===============================
+
+function getEventRole(eventId) {
+    const row = db.prepare(`SELECT role_id, role_name FROM event_roles WHERE event_id = ?`).get(eventId);
+    return row ? { roleId: row.role_id, roleName: row.role_name } : null;
+}
+
+// First binding whose role name matches (case-insensitive), so a name can be reused.
+function getEventRoleByName(name) {
+    const row = db.prepare(`SELECT role_id, role_name FROM event_roles WHERE role_name = ? COLLATE NOCASE LIMIT 1`).get(name);
+    return row ? { roleId: row.role_id, roleName: row.role_name } : null;
+}
+
+function bindEventRole(eventId, roleId, roleName) {
+    db.prepare(`
+        INSERT INTO event_roles (event_id, role_id, role_name, created_at)
+        VALUES (?, ?, ?, ?)
+        ON CONFLICT(event_id) DO UPDATE SET
+            role_id    = excluded.role_id,
+            role_name  = excluded.role_name,
+            created_at = excluded.created_at
+    `).run(eventId, roleId, roleName, Date.now());
+}
+
+function allEventRoleBindings() {
+    return db.prepare(`SELECT event_id, role_id, role_name FROM event_roles`).all();
+}
+
+function isTitlePrompted(title) {
+    return !!db.prepare(`SELECT 1 FROM event_prompts WHERE title = ?`).get(title);
+}
+
+function markTitlePrompted(title) {
+    db.prepare(`INSERT OR IGNORE INTO event_prompts (title, created_at) VALUES (?, ?)`).run(title, Date.now());
+}
+
+function clearTitlePrompted(title) {
+    db.prepare(`DELETE FROM event_prompts WHERE title = ?`).run(title);
 }
 
 // ===============================
@@ -910,6 +972,13 @@ module.exports = {
     getOpsGateSnapshot,
     setOpsGateSnapshot,
     clearOpsGateSnapshot,
+    getEventRole,
+    getEventRoleByName,
+    bindEventRole,
+    allEventRoleBindings,
+    isTitlePrompted,
+    markTitlePrompted,
+    clearTitlePrompted,
     getSteamLink,
     getSteamLinkByDiscord,
     setSteamLink,
