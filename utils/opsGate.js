@@ -16,8 +16,8 @@ const STATE_TO_VALUE = { allow: true, deny: false, neutral: null };
 
 // Posted in #ops-chat on close, deleted on open. No emoji, no mentions.
 const LOCK_NOTICE =
-    'Valley Comms are offline while no operation is running.\n' +
-    'The voice channels are hidden until the next op starts, to keep the channel list tidy.';
+    '-# Valley Comms are offline while no operation is running.\n' +
+    '-# The voice channels are hidden until the next op starts, to keep the channel list tidy.';
 
 // Permission keys gated per channel type: the ops voice channels are hidden and locked,
 // while #ops-chat keeps view so the lock notice stays readable.
