@@ -18,12 +18,8 @@
 // overwrite added by hand while closed) is preserved. The snapshot's presence is the
 // "closed" flag, which makes close and open idempotent across restarts.
 //
-// Closing also posts a short notice in #ops-chat and opening deletes it. The notice's
-// message id is persisted, so a repeat close or a startup while closed does not post a
-// second one, and a notice deleted by hand is reposted. The notice is reconciled on
-// every close, outside the gate's own early-return, so it tracks reality even when the
-// permission state is already applied. A failed post or delete is logged and never
-// blocks or undoes the gate change.
+// Closing posts a notice in #ops-chat and opening deletes it; the message id is persisted
+// so a repeat close or a hand-deleted notice is reconciled rather than duplicated.
 //
 // Editing channel overwrites needs Manage Roles (the "Manage Permissions" right),
 // not just Manage Channels.
@@ -107,10 +103,7 @@ function snapshotChannel(ch, keys, guild, botId) {
     return rec;
 }
 
-// Post the #ops-chat lock notice, unless it is already up. The persisted id is the
-// truth: if it still resolves to a live message the notice is there (repeat close,
-// startup while closed) and nothing is posted; if the stored message is gone (deleted
-// by hand) a fresh one is posted. Never throws: a failed post is logged only.
+// Post the #ops-chat lock notice unless the persisted id still resolves to a live one.
 async function postLockNotice(guild) {
     try {
         const channel = guild.channels.cache.get(OPS_CHAT_CHANNEL_ID);
@@ -127,9 +120,7 @@ async function postLockNotice(guild) {
     }
 }
 
-// Delete the #ops-chat lock notice and forget its id. A delete that fails (already
-// gone, or a transient error) is logged; the id is cleared either way so open stays
-// idempotent and a stale id never suppresses the next close's notice.
+// Delete the #ops-chat lock notice and forget its id, even if the delete fails.
 async function removeLockNotice(guild) {
     const existingId = storage.getOpsLockNoticeId(guild.id);
     if (!existingId) return;
@@ -143,8 +134,8 @@ async function removeLockNotice(guild) {
     storage.clearOpsLockNotice(guild.id);
 }
 
-// Close the ops channels. The permission mutation is skipped if already closed (a
-// snapshot exists); the lock notice is reconciled on every call regardless.
+// Close the ops channels. Skip the permission mutation if already closed, but reconcile
+// the notice every call so a hand-deleted one is restored.
 async function closeOpsChannels(guild) {
     if (!storage.getOpsGateSnapshot(guild.id)) {
         const hide = OPS_CLOSED_MODE === 'hide';
@@ -176,8 +167,7 @@ async function closeOpsChannels(guild) {
     await postLockNotice(guild);
 }
 
-// Open the ops channels by restoring each recorded bit to its prior state. The
-// permission restore is skipped if not closed; the lock notice is removed regardless.
+// Open the ops channels, restoring each recorded bit; remove the notice either way.
 async function openOpsChannels(guild) {
     const snapshot = storage.getOpsGateSnapshot(guild.id);
     if (snapshot) {
