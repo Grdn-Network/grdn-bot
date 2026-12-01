@@ -3,8 +3,6 @@
 // database/storage/ so callers keep requiring ./database/storage unchanged.
 const db = require('./db');
 
- = require('../utils/hostConnect');
-
 // Ensure required tables exist
 
 // Held messages: scam-scanner captures removed content here so an admin can
@@ -80,9 +78,7 @@ if (dupSteamLinks.length) {
     for (const d of dupSteamLinks)
         console.warn(`[SteamLink] Discord ${d.discord_id} has more than one Steam link: ${d.steam_ids}`);
     console.warn('[SteamLink] One-link-per-account index NOT applied until these are fixed.');
-}
-
- else {
+} else {
     db.prepare(`CREATE UNIQUE INDEX IF NOT EXISTS idx_steam_links_discord ON steam_links (discord_id)`).run();
 }
 
