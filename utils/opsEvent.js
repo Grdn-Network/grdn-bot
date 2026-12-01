@@ -1,12 +1,12 @@
 // utils/opsEvent.js
 // Which event is this op for, and which events are ops events at all. Only titles
 // starting with an OPS_EVENT_PREFIXES entry count; command meetings and other servers'
-// events are ignored. The session event is the active one, else one starting within 2h.
+// events are ignored. The session event is the active one, else one starting within 1h.
 // The announcement link and the ping role both use findSessionEvent, so they agree.
 
 const { OPS_EVENT_PREFIXES } = require('../config');
 
-const EVENT_LOOKAHEAD_MS = 2 * 60 * 60 * 1000;
+const EVENT_LOOKAHEAD_MS = 60 * 60 * 1000; // 1 hour
 
 // Case-insensitive match at the start of the title, tolerant of spacing around the
 // colon: the prefixes carry no colon, so a non-alphanumeric boundary after the prefix

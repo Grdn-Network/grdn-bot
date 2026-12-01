@@ -3,13 +3,14 @@
 // role plus the event's own ping role, links the event, and points at #ops-info (the
 // dispatch channel) where the server details and mod list live.
 //
-// The event is the active one, else one starting within 2 hours, resolved by the shared
+// The event is the active one, else one starting within 1 hour, resolved by the shared
 // findSessionEvent so the link and the ping always match; /session start can pass an
 // override. Base ping is by family: a "GRDN SPEC OPS" event pings DV SpecOps, every
 // other ops event pings @dv notified. OPS_ANNOUNCE_SILENT renders it live but notifies
 // nobody, for a rehearsal.
 //
-// Skips silently if OPS_ANNOUNCE_CHANNEL_ID is unset or the channel is gone.
+// Returns true when it posts. With no event to announce, or no announce channel, it
+// posts nothing and returns false so the caller can tell the op starter.
 
 const {
     OPS_ANNOUNCE_CHANNEL_ID, DV_NOTIFIED_ROLE_ID, DV_SPECOPS_ROLE_ID,
@@ -26,23 +27,25 @@ function resolvePingRoles(event) {
 }
 
 async function postOpsAnnouncement(guild, overrideEvent = null) {
-    if (!OPS_ANNOUNCE_CHANNEL_ID) return;
+    if (!OPS_ANNOUNCE_CHANNEL_ID) return false;
     const channel = guild.channels.cache.get(OPS_ANNOUNCE_CHANNEL_ID);
-    if (!channel) return;
+    if (!channel) return false;
 
     const event = overrideEvent || await findSessionEvent(guild);
+    if (!event) return false;
+
     const roleIds = resolvePingRoles(event);
     const pings = roleIds.map(id => `<@&${id}>`).join(' ');
-    const eventLine = event ? `\n${event.url}` : '';
 
     const content =
-        `${pings ? pings + ' ' : ''}Ops are live. Everything you need is in <#${DISPATCH_CHANNEL_ID}>.${eventLine}`;
+        `${pings ? pings + ' ' : ''}Ops are live. Everything you need is in <#${DISPATCH_CHANNEL_ID}>.\n${event.url}`;
 
     await channel.send({
         content,
         // Silent mode renders the mentions but notifies nobody, for a live-looking rehearsal.
         allowedMentions: OPS_ANNOUNCE_SILENT ? { parse: [], roles: [], users: [] } : { roles: roleIds },
     }).catch(err => console.error('[opsAnnounce] send failed:', err.message));
+    return true;
 }
 
 module.exports = { postOpsAnnouncement };
