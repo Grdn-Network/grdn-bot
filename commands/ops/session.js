@@ -29,9 +29,10 @@ const { requireCategory } = require('../../utils/commandChannel');
 const FETCH_TIMEOUT_MS = 5000;
 
 // Resolve the optional /session start event option to a scheduled ops event (by id or
-// name), or null to let opsAnnounce auto-pick the active or next event.
+// name), or null to let opsAnnounce auto-pick the active or next event. A button start
+// has no options, so the read is optional-chained and falls through to auto-pick.
 async function resolveEventOverride(interaction) {
-    const input = interaction.options.getString('event');
+    const input = interaction.options?.getString('event');
     if (!input) return null;
     const q = input.trim().toLowerCase();
     const events = [...(await interaction.guild.scheduledEvents.fetch()).values()].filter(e => isOpsEvent(e.name));
@@ -240,18 +241,22 @@ async function handleStart(interaction) {
     } catch (err) {
         console.error('[Session] open ops channels failed:', err.message);
     }
-    // Announce the op. opsAnnounce resolves the event (active, else within 2h) for both
-    // the link and the ping; the optional event option overrides which event it uses.
-    const eventInput = interaction.options.getString('event');
+    // Best effort and off the reply path. With no event nothing is posted, so the starter
+    // gets one note, which also covers a typed name that matched nothing.
+    const eventInput = interaction.options?.getString('event');
     const overrideEvent = await resolveEventOverride(interaction);
-    if (eventInput && !overrideEvent) {
-        interaction.followUp({
-            content: `ℹ️ No ops event matched "${eventInput}", so I announced the active or next one.`,
-            flags: 64,
-        }).catch(() => {});
-    }
     postOpsAnnouncement(interaction.guild, overrideEvent)
-        .catch(err => console.error('[Session] ops announcement failed:', err.message));
+        .catch(err => { console.error('[Session] ops announcement failed:', err.message); return false; })
+        .then(announced => {
+            let note;
+            if (!announced)
+                note = eventInput && !overrideEvent
+                    ? `ℹ️ No ops event matched "${eventInput}" and none starts within the hour, so no announcement was posted.`
+                    : 'ℹ️ No ops event starts within the hour, so no announcement was posted.';
+            else if (eventInput && !overrideEvent)
+                note = `ℹ️ No ops event matched "${eventInput}", so I announced the active or next one.`;
+            if (note) interaction.followUp({ content: note, flags: 64 }).catch(() => {});
+        });
 
     const sessionTypeLabel = 'Official';
 
