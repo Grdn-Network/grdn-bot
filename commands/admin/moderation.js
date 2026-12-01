@@ -4,12 +4,13 @@
 
 const { SlashCommandBuilder } = require('discord.js');
 const { hasAnyRole } = require('../../utils/permissions');
-const { ADMIN_ROLE, SCAM_MODERATION_ENABLED } = require('../../config');
+const { STAFF_COMMAND_PERMISSIONS, ADMIN_ROLE, SCAM_MODERATION_ENABLED } = require('../../config');
 const storage = require('../../database/storage');
 
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('moderation')
+        .setDefaultMemberPermissions(STAFF_COMMAND_PERMISSIONS)
         .setDescription('Turn the anti-scam scanner on or off, or check its status.')
         .addStringOption(opt =>
             opt.setName('action')

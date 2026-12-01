@@ -27,7 +27,7 @@ module.exports = (client) => {
             activityLog.capture(interaction.client, {
                 ...actor(interaction), kind, name, detail,
                 status: 'error',
-                error: err?.message ?? String(err),
+                error: activityLog.explainError(err),
             });
             await onError(err);
         }
