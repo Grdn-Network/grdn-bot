@@ -25,7 +25,7 @@ const { postOpsAnnouncement }                    = require('../../utils/opsAnnou
 const { isOpsEvent }                             = require('../../utils/opsEvent');
 const { sendLog }                                = require('../../logging/logHelper');
 const loggingConfig                              = require('../../config/logging.json');
-const {
+const { STAFF_COMMAND_PERMISSIONS,
     ADMIN_ROLE, HOST_ROLE, DISPATCH_QUAL_ROLE, DVMP_COMMAND_ROLE,
     DISPATCH_CHANNEL_ID, TRAIN_BOARD_CHANNEL_ID, OPS_CATEGORY_ID,
 } = require('../../config');
@@ -51,6 +51,7 @@ async function resolveEventOverride(interaction) {
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('session')
+        .setDefaultMemberPermissions(STAFF_COMMAND_PERMISSIONS)
         .setDescription('Manage the ops session.')
         .addStringOption(opt => opt
             .setName('action')
@@ -541,9 +542,13 @@ async function handleEmbed(interaction) {
         return interaction.reply({ content: '❌ Only admins and hosts can post the embed.', flags: 64 });
     }
 
+    // Defer first: the existing-embed lookup and the channel post can run past Discord's
+    // 3-second reply window after a restart.
+    await interaction.deferReply({ flags: 64 });
+
     const channel = interaction.guild.channels.cache.get(DISPATCH_CHANNEL_ID);
     if (!channel) {
-        return interaction.reply({ content: '❌ Dispatch channel not found.', flags: 64 });
+        return interaction.editReply({ content: '❌ Dispatch channel not found.' });
     }
 
     // If a live embed already exists, don't post a duplicate
@@ -551,9 +556,8 @@ async function handleEmbed(interaction) {
     if (existing?.message_id) {
         const existingMsg = await channel.messages.fetch(existing.message_id).catch(() => null);
         if (existingMsg) {
-            return interaction.reply({
+            return interaction.editReply({
                 content: '❌ An Operations embed already exists. Delete the old one first, or use `/editembed` to update a field.',
-                flags: 64,
             });
         }
     }
@@ -566,5 +570,5 @@ async function handleEmbed(interaction) {
     db.prepare(`DELETE FROM dispatch_embed`).run();
     db.prepare(`INSERT INTO dispatch_embed (id, message_id) VALUES (1, ?)`).run(msg.id);
 
-    return interaction.reply({ content: '✅ Operations embed posted.', flags: 64 });
+    return interaction.editReply({ content: '✅ Operations embed posted.' });
 }

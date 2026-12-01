@@ -11,13 +11,14 @@
 const { SlashCommandBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
 const db = require('../../database/db');
 const { hasAnyRole } = require('../../utils/permissions');
-const { ADMIN_ROLE, HOST_ROLE, DVMP_COMMAND_ROLE } = require('../../config');
+const { STAFF_COMMAND_PERMISSIONS, ADMIN_ROLE, HOST_ROLE, DVMP_COMMAND_ROLE } = require('../../config');
 const { getActivePreset } = require('../../utils/presets');
 const modPending = require('../../utils/modPending');
 
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('mod')
+        .setDefaultMemberPermissions(STAFF_COMMAND_PERMISSIONS)
         .setDescription('Manage the Required Mods section of the Operations embed.')
         .addStringOption(o => o
             .setName('action')

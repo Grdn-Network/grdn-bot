@@ -1,10 +1,11 @@
 const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
 const { hasAnyRole } = require('../../utils/permissions');
-const { ADMIN_ROLE, SETUP_CHANNEL_ID } = require('../../config');
+const { STAFF_COMMAND_PERMISSIONS, ADMIN_ROLE, SETUP_CHANNEL_ID } = require('../../config');
 
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('setup')
+        .setDefaultMemberPermissions(STAFF_COMMAND_PERMISSIONS)
         .setDescription('Post the getting-started embed in #setup'),
 
     async execute(interaction) {
