@@ -129,10 +129,6 @@ async function syncEmbedFromMod(guild) {
         gameStatus = 'unreachable';
     }
 
-    // A down game or tunnel reads as no response or a 5xx (Cloudflare 502/530 when the
-    // host game is not running), which the start reply treats as "game not up yet".
-    const gameOffline = gameStatus === 'unreachable' || /^HTTP 5\d\d$/.test(gameStatus);
-
     // Write whatever info was returned into the DB.
     if (serverName) {
         db.prepare(`UPDATE dispatch_settings SET server_name     = ? WHERE id = 1`).run(serverName);
@@ -151,22 +147,22 @@ async function syncEmbedFromMod(guild) {
 
     // Push the updated embed to Discord.
     const embedRow = db.prepare(`SELECT message_id FROM dispatch_embed WHERE id = 1`).get();
-    if (!embedRow) return { status: '✅ Session open: no embed posted yet (run `/operembed`).', interchangeMode, embedMissing: true };
+    if (!embedRow) return { status: '✅ Session open: no embed posted yet (run `/operembed`).', interchangeMode };
 
     const channel = guild.channels.cache.get(DISPATCH_CHANNEL_ID);
-    if (!channel)  return { status: '✅ Session open: dispatch channel not found.', interchangeMode, embedMissing: true };
+    if (!channel)  return { status: '✅ Session open: dispatch channel not found.', interchangeMode };
 
     const msg = await channel.messages.fetch(embedRow.message_id).catch(() => null);
-    if (!msg)  return { status: '✅ Session open: embed message not found (run `/operembed`).', interchangeMode, embedMissing: true };
+    if (!msg)  return { status: '✅ Session open: embed message not found (run `/operembed`).', interchangeMode };
 
     await msg.edit({ embeds: [buildDispatchEmbed()], components: msg.components });
 
-    if (serverName) return { status: `✅ Embed updated: **${serverName}** | ${rdLink || connectUrl}`, interchangeMode, gameOffline };
+    if (serverName) return { status: `✅ Embed updated: **${serverName}** | ${rdLink || connectUrl}`, interchangeMode };
     if (gameStatus === 'no_url')
-        return { status: `✅ Session open, but no host tunnel URL could be resolved. Set Server Name and Password manually with \`/editembed\`.`, interchangeMode, gameOffline };
+        return { status: `✅ Session open, but no host tunnel URL could be resolved. Set Server Name and Password manually with \`/editembed\`.`, interchangeMode };
     if (gameStatus === 'unreachable')
-        return { status: `✅ Session open: game not reachable yet. Use \`/editembed\` to set Server Name and Password manually.`, interchangeMode, gameOffline };
-    return { status: `✅ Session open: GRDNConnect at \`${connectUrl}\` returned status: ${gameStatus}.`, interchangeMode, gameOffline };
+        return { status: `✅ Session open: game not reachable yet. Use \`/editembed\` to set Server Name and Password manually.`, interchangeMode };
+    return { status: `✅ Session open: GRDNConnect at \`${connectUrl}\` returned status: ${gameStatus}.`, interchangeMode };
 }
 
 async function handleStart(interaction) {
@@ -230,7 +226,7 @@ async function handleStart(interaction) {
     // Push bot URL, a freshly minted token and the crew channels to GRDNConnect, alongside
     // the embed sync so the round-trips don't stack against deferReply. A failed push is
     // surfaced below (a silent failure leaves radio and voice dead while start looks fine).
-    const [pushResult, { status: embedStatus, gameOffline: embedOffline, embedMissing }] = await Promise.all([
+    const [pushResult, { status: embedStatus }] = await Promise.all([
         hostResolved
             ? pushSessionConfig(interaction.guild, { mint: true, reason: 'session start' })
                 .catch(err => ({ pushed: false, error: err.message }))
@@ -280,39 +276,27 @@ async function handleStart(interaction) {
     updateTrainBoard(interaction.client, interaction.guild.id, TRAIN_BOARD_CHANNEL_ID)
         .catch(err => console.error('[TrainBoard] session start update failed:', err));
 
-    // A down host game or tunnel (no response or 5xx on the push or the server read) is
-    // expected before the game is up: one line, and no push warning that would repeat it.
-    // A 4xx refusal, a config skip, or a missing embed is not offline and still shows below.
-    const pushRefused = pushResult.status >= 400 && pushResult.status < 500;
-    const pushDown    = Boolean(pushResult.error) || pushResult.status >= 500;
-    const gameOffline = !pushResult.pushed && !pushResult.skipped && !pushRefused && !embedMissing
-        && (pushDown || embedOffline);
-
-    if (gameOffline) {
-        return interaction.editReply({
-            content: '✅ Session open. Your game isn\'t reachable, which is expected if Derail Valley with GRDNConnect isn\'t running yet. Once it is, radio and voice switching connect within 10 minutes. Set Server Name and Password with `/editembed`.',
-        });
-    }
+    // No response or a 5xx (Cloudflare 502/530) means the host's game or tunnel is down.
+    const gameOffline = Boolean(pushResult.error) || pushResult.status >= 500;
 
     return interaction.editReply({
         content:
             `✅ ${sessionTypeLabel} ops session open.\n` +
             `• Crew: run **/setcrew** with your **train number** to join\n` +
-            `• Dispatch embed: ${embedStatus}` +
-            pushWarning(pushResult),
+            (gameOffline
+                ? '• Game: not reachable, which is expected if Derail Valley with GRDNConnect isn\'t running yet. Once it is, radio and voice switching connect within 10 minutes. Set Server Name and Password with `/editembed`.'
+                : `• Dispatch embed: ${embedStatus}` + pushWarning(pushResult)),
     });
 }
 
 // A failed session-config push as a line for the /session start reply, so the opener
-// sees a refused or unreachable host. Returns '' on success. No token or URL, safe to show.
+// sees a refused host or an unsent config. Returns '' on success. No token or URL, safe to show.
 function pushWarning(result) {
     if (!result || result.pushed) return '';
     if (result.status === 403)
         return '\n\n⚠️ The host refused the config (403). Check the host\'s connect.cfg bot URL and the bot\'s BOT_PUBLIC_URL; if every host shows this, check the Cloudflare Access service token. Fix it; the bot retries every 10 minutes.';
     if (result.status)
         return `\n\n⚠️ The host rejected the config push (HTTP ${result.status}). Radio and voice switching will not work until it is resolved; the bot retries every 10 minutes.`;
-    if (result.error)
-        return '\n\n⚠️ The host could not be reached to receive its config. Radio and voice switching will not work until the host is online, then rerun **/session start**.';
     if (result.skipped === 'BOT_PUBLIC_URL unset')
         return '\n\n⚠️ The bot\'s public URL is not configured, so the host was not sent its config. Ask an admin to set BOT_PUBLIC_URL on the bot host.';
     if (result.skipped)
