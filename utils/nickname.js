@@ -23,4 +23,9 @@ function buildNickname(type, trainNumber, preferredName) {
     return preferredName;
 }
 
-module.exports = { buildNickname };
+// Crew VC channel name from a train number and crew number, e.g. "(001) | Crew 3".
+function crewVcName(train, crewNumber) {
+    return `(${train}) | Crew ${crewNumber}`;
+}
+
+module.exports = { buildNickname, crewVcName };

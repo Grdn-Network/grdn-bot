@@ -8,6 +8,7 @@ const { SlashCommandBuilder, ChannelType } = require('discord.js');
 const storage = require('../../database/storage');
 const { CREW_VC_CATEGORY_ID, ADMIN_ROLE, DVMP_COMMAND_ROLE } = require('../../config');
 const { hasAnyRole } = require('../../utils/permissions');
+const { crewVcName } = require('../../utils/nickname');
 
 const MAX_CREW_VCS = 10;
 
@@ -41,7 +42,7 @@ module.exports = {
                         flags: 64,
                     });
                 }
-                const newName = `(${crew.train_number}) | Crew ${vc.crew_number}`;
+                const newName = crewVcName(crew.train_number, vc.crew_number);
                 await voiceChannel.setName(newName).catch(() => {});
                 return interaction.reply({
                     content: `✅ Channel renamed to **${newName}**.`,
@@ -81,7 +82,7 @@ module.exports = {
         // Auto-name with train number if the creator has one
         const crew = storage.getCrewRaw(interaction.user.id);
         if (crew?.train_number) {
-            await channel.setName(`(${crew.train_number}) | Crew ${crewNumber}`).catch(() => {});
+            await channel.setName(crewVcName(crew.train_number, crewNumber)).catch(() => {});
         }
 
         // Move creator in if they're already in any voice channel

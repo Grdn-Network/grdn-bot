@@ -24,7 +24,7 @@ const express = require('express');
 const storage = require('./database/storage');
 const db      = require('./database/db');
 const { getCrewVCByChannel } = storage;
-const { buildNickname }   = require('./utils/nickname');
+const { buildNickname, crewVcName } = require('./utils/nickname');
 const { updateTrainBoard } = require('./utils/trainBoard');
 const { ChannelType } = require('discord.js');
 const { TRAIN_BOARD_CHANNEL_ID, CREW_VC_CATEGORY_ID, MOD_SYNC_BETA } = require('./config');
@@ -457,7 +457,7 @@ module.exports = function startServer(client) {
                         const vc = getCrewVCByChannel(member.voice.channel.id);
                         if (vc) {
                             await member.voice.channel
-                                .setName(`(${toTrainNumber}) | Crew ${vc.crew_number}`)
+                                .setName(crewVcName(toTrainNumber, vc.crew_number))
                                 .catch(() => {});
                         }
                     }
