@@ -7,12 +7,13 @@
 const { SlashCommandBuilder } = require('discord.js');
 const storage = require('../../database/storage');
 const { hasAnyRole } = require('../../utils/permissions');
-const { ADMIN_ROLE } = require('../../config');
+const { STAFF_COMMAND_PERMISSIONS, ADMIN_ROLE } = require('../../config');
 const { startPurge, capturePurgedMessage, finishPurge } = require('../../utils/purgeForensics');
 
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('purgeuser')
+        .setDefaultMemberPermissions(STAFF_COMMAND_PERMISSIONS)
         .setDescription("Purge a user's recent messages, then ban them.")
         .addUserOption(opt =>
             opt.setName('user')

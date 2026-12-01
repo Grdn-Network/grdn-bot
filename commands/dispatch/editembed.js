@@ -3,7 +3,7 @@ const { SlashCommandBuilder } = require('discord.js');
 const db = require('../../database/db');
 const { buildDispatchEmbed, deriveDvConnectUrl } = require('../../utils/dispatchEmbed');
 const { hasAnyRole } = require('../../utils/permissions');
-const { ADMIN_ROLE, HOST_ROLE, DVMP_COMMAND_ROLE, DISPATCH_CHANNEL_ID } = require('../../config');
+const { STAFF_COMMAND_PERMISSIONS, ADMIN_ROLE, HOST_ROLE, DVMP_COMMAND_ROLE, DISPATCH_CHANNEL_ID } = require('../../config');
 
 // Fields only admins may edit. Setup is admin-owned config; the rest
 // (server name/password, RD link/password) is operational and hosts need it
@@ -25,6 +25,7 @@ const FIELD_MAP = {
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('editembed')
+        .setDefaultMemberPermissions(STAFF_COMMAND_PERMISSIONS)
         .setDescription('Edit any field in the Operations embed.')
         .addStringOption(option =>
             option.setName('field')

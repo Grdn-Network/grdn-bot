@@ -1,11 +1,12 @@
 // commands/admin/say.js
 const { SlashCommandBuilder } = require('discord.js');
 const { hasAnyRole } = require('../../utils/permissions');
-const { ADMIN_ROLE, DVMP_COMMAND_ROLE } = require('../../config');
+const { STAFF_COMMAND_PERMISSIONS, ADMIN_ROLE, DVMP_COMMAND_ROLE } = require('../../config');
 
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('say')
+        .setDefaultMemberPermissions(STAFF_COMMAND_PERMISSIONS)
         .setDescription('Send a message as the bot.')
         .addStringOption(option =>
             option.setName('message')
