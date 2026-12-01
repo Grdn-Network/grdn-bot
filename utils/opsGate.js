@@ -122,8 +122,8 @@ async function removeLockNotice(guild) {
 }
 
 // Close the ops channels. Skip the permission mutation if already closed, but reconcile
-// the notice every call so a hand-deleted one is restored. Returns a summary for the
-// End reply: channels gated, failed edits, whether it was already closed, notice state.
+// the notice every call so a hand-deleted one is restored.
+// Returns { channels, failed, already, notice }.
 async function closeOpsChannels(guild) {
     const already = !!storage.getOpsGateSnapshot(guild.id);
     let channels = 0;
@@ -160,7 +160,7 @@ async function closeOpsChannels(guild) {
 }
 
 // Open the ops channels, restoring each recorded bit; remove the notice either way.
-// Returns a summary for the Start reply: channels restored and failed edits.
+// Returns { channels, failed }.
 async function openOpsChannels(guild) {
     const snapshot = storage.getOpsGateSnapshot(guild.id);
     let channels = 0;

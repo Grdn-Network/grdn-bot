@@ -277,10 +277,11 @@ async function handleStart(interaction) {
     updateTrainBoard(interaction.client, interaction.guild.id, TRAIN_BOARD_CHANNEL_ID)
         .catch(err => console.error('[TrainBoard] session start update failed:', err));
 
-    // A failed open is the worse case: members cannot join voice during the op.
-    const openLine = opsOpen.failed
-        ? `open, ${opsOpen.failed} edits failed (see bot console)`
-        : `open (${opsOpen.channels})`;
+    const openLine = opsOpen.channels === 0
+        ? 'already open'
+        : opsOpen.failed
+            ? `open, failed edits: ${opsOpen.failed} (see bot console)`
+            : `open (${opsOpen.channels})`;
 
     return interaction.editReply({
         content:
@@ -390,7 +391,7 @@ async function handleEnd(interaction) {
     const lockLine = opsClose.already
         ? 'already locked'
         : opsClose.failed
-            ? `locked, ${opsClose.failed} edits failed (see bot console)`
+            ? `locked, failed edits: ${opsClose.failed} (see bot console)`
             : `locked (${opsClose.channels})`;
     const noticeLine = opsClose.notice ? 'posted' : 'failed (see bot console)';
 
