@@ -82,11 +82,12 @@ function snapshotChannel(ch, keys, guild, botId) {
     return rec;
 }
 
-// Post the #ops-chat lock notice unless the persisted id still resolves to a live one.
+// Post the #ops-chat lock notice unless the persisted id still resolves to a live one,
+// editing it in place when the text changed. Returns whether a notice is in place after.
 async function postLockNotice(guild) {
     try {
         const channel = guild.channels.cache.get(OPS_CHAT_CHANNEL_ID);
-        if (!channel) return;
+        if (!channel) return false;
         const existingId = storage.getOpsLockNoticeId(guild.id);
         if (existingId) {
             const found = await channel.messages.fetch(existingId).catch(() => null);
@@ -94,13 +95,15 @@ async function postLockNotice(guild) {
                 if (found.content !== LOCK_NOTICE) {
                     await found.edit({ content: LOCK_NOTICE, allowedMentions: { parse: [] } });
                 }
-                return;
+                return true;
             }
         }
         const msg = await channel.send({ content: LOCK_NOTICE, allowedMentions: { parse: [] } });
         storage.setOpsLockNoticeId(guild.id, msg.id);
+        return true;
     } catch (err) {
         console.error('[opsGate] lock notice post', guild.id, err.message);
+        return false;
     }
 }
 
@@ -120,40 +123,50 @@ async function removeLockNotice(guild) {
 
 // Close the ops channels. Skip the permission mutation if already closed, but reconcile
 // the notice every call so a hand-deleted one is restored.
+// Returns { channels, failed, already, notice }.
 async function closeOpsChannels(guild) {
-    if (!storage.getOpsGateSnapshot(guild.id)) {
+    const already = !!storage.getOpsGateSnapshot(guild.id);
+    let channels = 0;
+    let failed = 0;
+    if (!already) {
         const botId = guild.client.user?.id;
-        const channels = opsChannels(guild);
+        const list = opsChannels(guild);
+        channels = list.length;
 
         // Snapshot and persist before mutating, so a crash mid-close can still be undone.
         const snapshot = {};
-        for (const ch of channels) snapshot[ch.id] = snapshotChannel(ch, gatedKeys(ch), guild, botId);
+        for (const ch of list) snapshot[ch.id] = snapshotChannel(ch, gatedKeys(ch), guild, botId);
         storage.setOpsGateSnapshot(guild.id, snapshot);
 
-        for (const ch of channels) {
+        for (const ch of list) {
             const keys = gatedKeys(ch);
             const grantIds = new Set([...STAFF_ROLES, botId].filter(Boolean));
             try {
                 // Every recorded overwrite: staff and the bot are allowed the gated keys,
-                // @everyone and the allowers are denied them. Log a failed edit (for example
-                // a missing Manage Roles) rather than swallowing it, or the gate would look
-                // closed while nothing actually locked.
+                // @everyone and the allowers are denied them. Count and log a failed edit
+                // (for example a missing Manage Roles) rather than swallowing it, or the
+                // gate would look closed while nothing actually locked.
                 for (const id of Object.keys(snapshot[ch.id])) {
                     await ch.permissionOverwrites.edit(id, mapKeys(keys, grantIds.has(id)))
-                        .catch(err => console.error('[opsGate] close', ch.id, id, err.message));
+                        .catch(err => { failed++; console.error('[opsGate] close', ch.id, id, err.message); });
                 }
             } catch (err) {
                 console.error('[opsGate] close', ch.id, err.message);
             }
         }
     }
-    await postLockNotice(guild);
+    const notice = await postLockNotice(guild);
+    return { channels, failed, already, notice };
 }
 
 // Open the ops channels, restoring each recorded bit; remove the notice either way.
+// Returns { channels, failed }.
 async function openOpsChannels(guild) {
     const snapshot = storage.getOpsGateSnapshot(guild.id);
+    let channels = 0;
+    let failed = 0;
     if (snapshot) {
+        channels = Object.keys(snapshot).length;
         for (const [channelId, overwrites] of Object.entries(snapshot)) {
             const ch = guild.channels.cache.get(channelId);
             if (!ch) continue;
@@ -161,12 +174,13 @@ async function openOpsChannels(guild) {
                 const opts = {};
                 for (const [k, state] of Object.entries(perms)) opts[k] = STATE_TO_VALUE[state];
                 await ch.permissionOverwrites.edit(owId, opts)
-                    .catch(err => console.error('[opsGate] open', channelId, owId, err.message));
+                    .catch(err => { failed++; console.error('[opsGate] open', channelId, owId, err.message); });
             }
         }
         storage.clearOpsGateSnapshot(guild.id);
     }
     await removeLockNotice(guild);
+    return { channels, failed };
 }
 
 // Re-apply the correct state from whether a session is active. Used on startup.

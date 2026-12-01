@@ -236,8 +236,9 @@ async function handleStart(interaction) {
 
     // Open the ops channels for the session and announce it. Await the open so the
     // channels are usable by the time the reply lands; the announcement is best effort.
+    let opsOpen = null;
     try {
-        await openOpsChannels(interaction.guild);
+        opsOpen = await openOpsChannels(interaction.guild);
     } catch (err) {
         console.error('[Session] open ops channels failed:', err.message);
     }
@@ -276,10 +277,19 @@ async function handleStart(interaction) {
     updateTrainBoard(interaction.client, interaction.guild.id, TRAIN_BOARD_CHANNEL_ID)
         .catch(err => console.error('[TrainBoard] session start update failed:', err));
 
+    const openLine = !opsOpen
+        ? 'failed (see bot console)'
+        : opsOpen.channels === 0
+            ? 'already open'
+            : opsOpen.failed
+                ? `open, failed edits: ${opsOpen.failed} (see bot console)`
+                : `open (${opsOpen.channels})`;
+
     return interaction.editReply({
         content:
             `✅ ${sessionTypeLabel} ops session open.\n` +
             `• Crew: run **/setcrew** with your **train number** to join\n` +
+            `• Ops channels: **${openLine}**\n` +
             `• Dispatch embed: ${embedStatus}` +
             pushWarning(pushResult),
     });
@@ -372,11 +382,23 @@ async function handleEnd(interaction) {
     await deleteAllCrewVCs(guild.client, guild.id);
 
     // Close the ops channels now the op is over.
+    let opsClose = null;
     try {
-        await closeOpsChannels(guild);
+        opsClose = await closeOpsChannels(guild);
     } catch (err) {
         console.error('[session end] close ops channels failed:', err.message);
     }
+
+    // Report the lock and notice state so a failed lock is visible, not only logged.
+    // A null result means the close threw, so both read as failed.
+    const lockLine = !opsClose
+        ? 'failed (see bot console)'
+        : opsClose.already
+            ? 'already locked'
+            : opsClose.failed
+                ? `locked, failed edits: ${opsClose.failed} (see bot console)`
+                : `locked (${opsClose.channels})`;
+    const noticeLine = opsClose && opsClose.notice ? 'posted' : 'failed (see bot console)';
 
     // Mark op inactive and refresh the embed. The RD password stays visible when ops are
     // inactive, so reset it to default rather than leave the last session's on display.
@@ -401,6 +423,7 @@ async function handleEnd(interaction) {
             { name: 'Closed by',       value: `<@${interaction.user.id}>`,                 inline: true },
             { name: 'Nicknames reset', value: `${reset} reset, ${failed} failed`,          inline: true },
             { name: 'Hours',           value: sessionId ? 'Saved ✓' : 'No active session', inline: true },
+            { name: 'Ops lock',        value: `Channels: ${lockLine} | Notice: ${noticeLine}`, inline: false },
         )
         .setTimestamp()
         .setFooter({ text: 'GRDN Ops' });
@@ -414,7 +437,9 @@ async function handleEnd(interaction) {
         content:
             `✅ Reset complete.\n` +
             `• Nicknames reset: **${reset}** | Failed: **${failed}**\n` +
-            `• Ops session: **${sessionId ? 'closed: hours saved' : 'no active session'}**`,
+            `• Ops session: **${sessionId ? 'closed: hours saved' : 'no active session'}**\n` +
+            `• Ops channels: **${lockLine}**\n` +
+            `• Lock notice: **${noticeLine}**`,
         flags: 64,
     });
 }
