@@ -285,26 +285,28 @@ async function handleStart(interaction) {
                 ? `open, failed edits: ${opsOpen.failed} (see bot console)`
                 : `open (${opsOpen.channels})`;
 
+    // No response or a 5xx (Cloudflare 502/530) means the host's game or tunnel is down.
+    const gameOffline = Boolean(pushResult.error) || pushResult.status >= 500;
+
     return interaction.editReply({
         content:
             `✅ ${sessionTypeLabel} ops session open.\n` +
             `• Crew: run **/setcrew** with your **train number** to join\n` +
             `• Ops channels: **${openLine}**\n` +
-            `• Dispatch embed: ${embedStatus}` +
-            pushWarning(pushResult),
+            (gameOffline
+                ? '• Game: not reachable, which is expected if Derail Valley with GRDNConnect isn\'t running yet. Once it is, radio and voice switching connect within 10 minutes. Set Server Name and Password with `/editembed`.'
+                : `• Dispatch embed: ${embedStatus}` + pushWarning(pushResult)),
     });
 }
 
 // A failed session-config push as a line for the /session start reply, so the opener
-// sees a refused or unreachable host. Returns '' on success. No token or URL, safe to show.
+// sees a refused host or an unsent config. Returns '' on success. No token or URL, safe to show.
 function pushWarning(result) {
     if (!result || result.pushed) return '';
     if (result.status === 403)
-        return '\n\n⚠️ The host refused the config (403). Check the host\'s connect.cfg bot URL and the bot\'s BOT_PUBLIC_URL; if every host shows this, check the Cloudflare Access service token. Fix it, then rerun **/session start**.';
+        return '\n\n⚠️ The host refused the config (403). Check the host\'s connect.cfg bot URL and the bot\'s BOT_PUBLIC_URL; if every host shows this, check the Cloudflare Access service token. Fix it; the bot retries every 10 minutes.';
     if (result.status)
-        return `\n\n⚠️ The host rejected the config push (HTTP ${result.status}). Radio and voice switching will not work until it is resolved, then rerun **/session start**.`;
-    if (result.error)
-        return '\n\n⚠️ The host could not be reached to receive its config. Radio and voice switching will not work until the host is online, then rerun **/session start**.';
+        return `\n\n⚠️ The host rejected the config push (HTTP ${result.status}). Radio and voice switching will not work until it is resolved; the bot retries every 10 minutes.`;
     if (result.skipped === 'BOT_PUBLIC_URL unset')
         return '\n\n⚠️ The bot\'s public URL is not configured, so the host was not sent its config. Ask an admin to set BOT_PUBLIC_URL on the bot host.';
     if (result.skipped)
