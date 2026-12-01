@@ -6,7 +6,7 @@
 
 const { OPS_EVENT_PREFIXES } = require('../config');
 
-const EVENT_LOOKAHEAD_MS = 60 * 60 * 1000; // 1 hour
+const EVENT_LOOKAHEAD_MS = 60 * 60 * 1000;
 
 // Case-insensitive match at the start of the title, tolerant of spacing around the
 // colon: the prefixes carry no colon, so a non-alphanumeric boundary after the prefix

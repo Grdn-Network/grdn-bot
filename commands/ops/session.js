@@ -241,10 +241,8 @@ async function handleStart(interaction) {
     } catch (err) {
         console.error('[Session] open ops channels failed:', err.message);
     }
-    // Announce the op. opsAnnounce resolves the event (active, else within 1h) for the link
-    // and the ping; the optional event option overrides it (a button start has no options).
-    // Off the reply path: with no event it posts nothing, so tell the starter in one note
-    // that also covers a typed name that did not match.
+    // Best effort and off the reply path. With no event nothing is posted, so the starter
+    // gets one note, which also covers a typed name that matched nothing.
     const eventInput = interaction.options?.getString('event');
     const overrideEvent = await resolveEventOverride(interaction);
     postOpsAnnouncement(interaction.guild, overrideEvent)
