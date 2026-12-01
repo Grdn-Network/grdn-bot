@@ -4,13 +4,14 @@
 
 const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
 const { hasAnyRole } = require('../../utils/permissions');
-const { ADMIN_ROLE, DVMP_COMMAND_ROLE } = require('../../config');
+const { STAFF_COMMAND_PERMISSIONS, ADMIN_ROLE, DVMP_COMMAND_ROLE } = require('../../config');
 const storage = require('../../database/storage');
 const { buildPurgePage } = require('../../utils/purgedView');
 
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('purged')
+        .setDefaultMemberPermissions(STAFF_COMMAND_PERMISSIONS)
         .setDescription('Review the messages removed by a purge/ban.')
         .addUserOption(opt =>
             opt.setName('user')

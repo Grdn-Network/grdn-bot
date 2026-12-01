@@ -122,6 +122,29 @@ function capture(client, entry) {
     mirror(client, entry);
 }
 
+// Common Discord API and interaction error codes in plain text, so the feed line reads
+// in English instead of a raw gateway message.
+const DISCORD_ERROR_TEXT = {
+    10062: "replied after Discord's 3-second limit; the command may still have run",
+    40060: 'interaction was already answered',
+    10008: 'the target message no longer exists',
+    10003: 'the target channel no longer exists',
+    50001: 'the bot lacks access to that channel',
+    50013: 'the bot is missing a permission for this action',
+    50035: 'Discord rejected the message (invalid or too long)',
+};
+
+/** Plain-text description of an error for the feed line. Falls back to the raw message. */
+function explainError(err) {
+    try {
+        const code = err?.code;
+        if (code !== undefined && DISCORD_ERROR_TEXT[code]) return `${code}: ${DISCORD_ERROR_TEXT[code]}`;
+        return err?.message ?? String(err);
+    } catch {
+        return String(err);
+    }
+}
+
 /**
  * Flattens a slash command's options into readable text, e.g. "name:MotherF".
  * Subcommand names are included as bare words. Never throws.
@@ -184,4 +207,4 @@ function query({ userId, name, limit = 15 } = {}) {
     }
 }
 
-module.exports = { capture, record, describeOptions, describeModalFields, query };
+module.exports = { capture, record, describeOptions, describeModalFields, query, explainError };

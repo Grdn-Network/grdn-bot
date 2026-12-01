@@ -8,12 +8,13 @@
 const { SlashCommandBuilder } = require('discord.js');
 const db = require('../../database/db');
 const { hasAnyRole } = require('../../utils/permissions');
-const { ADMIN_ROLE, MOD_SYNC_BETA, SYNC_PRESET_NAME } = require('../../config');
+const { STAFF_COMMAND_PERMISSIONS, ADMIN_ROLE, MOD_SYNC_BETA, SYNC_PRESET_NAME } = require('../../config');
 const { applyScan } = require('../../utils/modSync');
 
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('synctest')
+        .setDefaultMemberPermissions(STAFF_COMMAND_PERMISSIONS)
         .setDescription('BETA: simulate a Connect mod scan into the Auto Sync preset (admin).'),
 
     async execute(interaction) {

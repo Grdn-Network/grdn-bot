@@ -1,4 +1,6 @@
 // config.js
+const { PermissionFlagsBits } = require('discord.js');
+
 module.exports = {
     // Channel IDs
     SETUP_CHANNEL_ID: '1474625317359452415',
@@ -108,4 +110,8 @@ module.exports = {
     // Anything else (command meetings, other servers' events) is ignored entirely.
     OPS_EVENT_PREFIXES: ['GRDN OPS', 'GRDN SPEC OPS'],
 
+    // Staff-gated slash commands hide from regular members via this default member
+    // permission; the in-code role check still guards execution. Staff see them by
+    // holding it (Admin via Administrator, Host and Command via Manage Events).
+    STAFF_COMMAND_PERMISSIONS: PermissionFlagsBits.ManageEvents,
 };
