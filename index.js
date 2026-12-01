@@ -28,7 +28,7 @@ const client = new Client({
 
 client.db = require('./database/db');
 
-// Load commands — recursively walks commands/ subdirectories
+// Load commands: recursively walks commands/ subdirectories
 client.commands = new Collection();
 function loadCommands(dir) {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -43,7 +43,6 @@ function loadCommands(dir) {
 }
 loadCommands(path.join(__dirname, 'commands'));
 
-// Load interaction handler
 require('./interactionHandler')(client);
 
 // Logging system (audit loggers)
@@ -59,28 +58,25 @@ require('./events/eventRoleSync')(client);
 // How often to poll GRDNConnect for live loco data (ms)
 const TRAIN_BOARD_POLL_MS = 30_000;
 
-// Safety-net re-push of session config (ms). Channel changes push on the Discord
-// event, so this exists only to recover a host that restarted mid-session and lost
-// the config it was holding.
+// Safety-net re-push interval (ms): channel changes push on their event, so this only
+// recovers a host that restarted mid-session and lost its config.
 const SESSION_CONFIG_RECONCILE_MS = 600_000;
 
-// Guilds whose reconcile push is currently failing and have already been alerted,
-// so the 10-minute retry warns the log channel once per failure streak instead of
-// every tick. Cleared when that guild's host accepts a push again.
+// Guilds already alerted about a failing reconcile push, so it warns once per streak,
+// not every tick. Cleared when the host accepts a push again.
 const configPushFailingGuilds = new Set();
 
 client.once('ready', async () => {
     console.log(`Logged in as ${client.user.tag}`);
 
-    // If no session is active in the DB, make sure ops_active is 0.
-    // Prevents stale server name/password showing in the embed after a bot crash or restart.
+    // No active session: clear ops_active, so a crash/restart can't leave stale embed info.
     const db = require('./database/db');
     const hasActiveSession = db.prepare(
         `SELECT 1 FROM ops_sessions WHERE ended_at IS NULL LIMIT 1`
     ).get();
     if (!hasActiveSession) {
         db.prepare(`UPDATE dispatch_settings SET ops_active = 0 WHERE id = 1`).run();
-        console.log('[Startup] No active session found — ops_active cleared.');
+        console.log('[Startup] No active session found: ops_active cleared.');
     }
 
     // Prune old purge forensics: saved media after 7 days, records after 90.
@@ -104,14 +100,9 @@ client.once('ready', async () => {
         }
     }, TRAIN_BOARD_POLL_MS);
 
-    // One-time recovery right after startup, before the reconcile interval's first
-    // tick. The minted token pair lives only in memory (utils/sessionAuth.js), so a
-    // restart mid-session leaves every host holding a token this process no longer
-    // knows, and stats, radio and crew voice all reject until the config is pushed
-    // again. Waiting for the interval would keep the session dark for up to
-    // SESSION_CONFIG_RECONCILE_MS. pushSessionConfig mints a fresh pair when the live
-    // one is empty, so this needs no token logic of its own. Best effort: a host
-    // whose game is down recovers on the next reconcile tick instead.
+    // One-time recovery right after startup: a restart drops the in-memory token
+    // pair, so hosts hold a token this process cannot verify until config is pushed.
+    // Push now rather than wait for the reconcile interval.
     for (const [, guild] of client.guilds.cache) {
         try {
             if (!storage.getActiveSession(guild.id)) continue;
@@ -139,11 +130,8 @@ client.once('ready', async () => {
                     continue;
                 }
                 const result = await pushSessionConfig(guild, { force: true, reason: 'reconcile' });
-                // Only a 4xx is the host answering and refusing: a pin refusal, a bad
-                // bot URL, or an expired Access token, all of which only staff can fix.
-                // Unreachable, 502, 530 and other 5xx mean the host is offline or not
-                // running Connect, which is normal and not worth an alert. Still one
-                // alert per failure streak, cleared when a push lands again.
+                // Only a 4xx is the host refusing (bad bot URL, expired Access token):
+                // staff-fixable, worth an alert. 5xx/unreachable is just an offline host.
                 const refused = result && !result.pushed && result.status >= 400 && result.status < 500;
                 if (refused) {
                     if (!configPushFailingGuilds.has(guild.id)) {
@@ -160,10 +148,8 @@ client.once('ready', async () => {
     }, SESSION_CONFIG_RECONCILE_MS);
 });
 
-// Posts one alert to the ops log channel when a host's session-config push starts
-// failing, so a silent reconcile 403 loop does not hide dead radio and voice. The
-// reconcile caller dedupes: this fires once per failure streak and resets when the
-// host accepts a push again. Identifies the host by guild name only, never a URL.
+// Alert the ops log once when a host's config push starts failing, so a silent 403 loop
+// doesn't hide dead radio and voice. Host named by guild only, never a URL.
 async function postConfigPushAlert(client, guild, result) {
     const channel = client.channels.cache.get(CRASH_LOG_CHANNEL_ID);
     if (!channel) return;
@@ -188,10 +174,8 @@ async function postConfigPushAlert(client, guild, result) {
     ).catch(() => {});
 }
 
-// ── Crew channel changes push immediately ─────────────────────────────────────
-// Covered by the Guilds intent. The push is skipped when the resulting channel
-// list is unchanged, so a rename to the same name or an unrelated edit costs
-// nothing. Only channels in the crew VC category are considered.
+// Push on crew-VC changes; skipped when the channel list is unchanged, so an unrelated
+// edit costs nothing.
 async function onCrewChannelChange(channel, reason) {
     try {
         if (!isCrewChannel(channel)) return;
@@ -211,7 +195,6 @@ client.on('channelUpdate', (before, after) => {
         onCrewChannelChange(after, 'crew VC updated');
 });
 
-// Shared crash handler
 async function handleCrash(type, err) {
     const timestamp = new Date().toISOString();
     const message = `[${timestamp}] ${type}\n${err.stack ?? err}\n`;
@@ -235,9 +218,9 @@ async function handleCrash(type, err) {
     process.exit(1);
 }
 
-// Non-fatal Discord errors — don't kill the bot
+// Non-fatal Discord errors: don't kill the bot
 function isNonFatal(err) {
-    if (err?.code === 10062) return true; // Unknown interaction — expired
+    if (err?.code === 10062) return true; // Unknown interaction: expired
     if (err?.code === 40060) return true; // Interaction already acknowledged
     if (err?.message?.includes('Opening handshake has timed out')) return true; // WebSocket timeout
     if (err?.message?.includes('The reply to this interaction has already been sent')) return true;
@@ -268,6 +251,5 @@ process.on('SIGTERM', () => {
 
 client.login(process.env.TOKEN);
 
-// Start HTTP server for GRDNConnect pushes (radio channel changes etc.)
-// Requires HTTP_PORT and HTTP_SECRET in .env
+// Start the HTTP server for GRDNConnect pushes.
 require('./server')(client);

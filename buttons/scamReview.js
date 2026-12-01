@@ -18,7 +18,7 @@ module.exports = {
         const [action, arg] = interaction.customId.split(':');
 
         // DVMP Command can triage scam alerts (reinstate / dismiss) but not
-        // execute a purge + ban. That stays admin-only. See #15.
+        // execute a purge + ban. That stays admin-only.
         if (action === 'scam_purge' && !hasAnyRole(interaction.member, [ADMIN_ROLE])) {
             return interaction.reply({ content: '❌ Only admins can purge and ban.', flags: 64 });
         }

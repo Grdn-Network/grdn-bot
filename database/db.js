@@ -2,9 +2,7 @@ const Database = require('better-sqlite3');
 const { isTunnelUrl } = require('../utils/hostConnect');
 const db = new Database('./database/users.sqlite');
 
-/* -----------------------------------------------------
-   REGISTRATION TABLE
------------------------------------------------------ */
+// Registration table
 db.prepare(`
     CREATE TABLE IF NOT EXISTS registrations (
         user_id TEXT PRIMARY KEY,
@@ -14,9 +12,7 @@ db.prepare(`
     )
 `).run();
 
-/* -----------------------------------------------------
-   DISPATCH PANEL TABLES
------------------------------------------------------ */
+// Dispatch panel tables
 db.prepare(`
     CREATE TABLE IF NOT EXISTS dispatch_embed (
         id INTEGER PRIMARY KEY,
@@ -50,11 +46,11 @@ db.prepare(`
 try { db.prepare(`ALTER TABLE dispatch_settings ADD COLUMN setup_notes TEXT`).run(); } catch {}
 try { db.prepare(`ALTER TABLE dispatch_settings ADD COLUMN mods_list   TEXT`).run(); } catch {}
 try { db.prepare(`ALTER TABLE dispatch_settings ADD COLUMN rd_setup    TEXT`).run(); } catch {}
-// Migrate: ops_active flag — 1 while a session is running, 0 otherwise
+// Migrate: ops_active flag: 1 while a session is running, 0 otherwise
 try { db.prepare(`ALTER TABLE dispatch_settings ADD COLUMN ops_active INTEGER NOT NULL DEFAULT 0`).run(); } catch {}
-// Migrate: interchange_mode — 1 = toggle is on (pre-start), 0 = off; consumed at /session start
+// Migrate: interchange_mode: 1 = toggle is on (pre-start), 0 = off; consumed at /session start
 try { db.prepare(`ALTER TABLE dispatch_settings ADD COLUMN interchange_mode INTEGER NOT NULL DEFAULT 0`).run(); } catch {}
-// Migrate: hub_stations — JSON array of yard IDs treated as hub stops for leg classification
+// Migrate: hub_stations: JSON array of yard IDs treated as hub stops for leg classification
 try { db.prepare(`ALTER TABLE dispatch_settings ADD COLUMN hub_stations TEXT NOT NULL DEFAULT '["MF","HB"]'`).run(); } catch {}
 
 // Seed default text for any rows that have nulls (first run after migration)
@@ -62,11 +58,11 @@ db.prepare(`
     UPDATE dispatch_settings SET
         setup_notes = COALESCE(setup_notes, 'Use \`/setcrew\` to create your crew profile and join an ops session. Check out <#1474625317359452415> and <#1477255961537155243>.'),
         mods_list   = COALESCE(mods_list,   'Mod list not yet configured.'),
-        rd_setup    = COALESCE(rd_setup,    'On the Remote Dispatch website you will be asked to choose a username — pick one you will remember and keep it consistent between sessions.')
+        rd_setup    = COALESCE(rd_setup,    'On the Remote Dispatch website you will be asked to choose a username: pick one you will remember and keep it consistent between sessions.')
     WHERE id = 1
 `).run();
 
-// Fix previously-seeded defaults that had incorrect wording
+// Correct the seeded default wording.
 db.prepare(`
     UPDATE dispatch_settings
     SET setup_notes = 'Use \`/setcrew\` to create your crew profile and join an ops session. Check out <#1474625317359452415> and <#1477255961537155243>.'
@@ -81,11 +77,7 @@ db.prepare(`
       AND mods_list = 'Mod list not yet configured. Staff: use \`/editembed field:mods_list\` to add the required mods.'
 `).run();
 
-/* -----------------------------------------------------
-   MODS LIST
-   Structured table replaces the old mods_list text blob.
-   Each row: name (unique), url, note, sort_order
------------------------------------------------------ */
+// Mods: structured table (name unique, url, note, sort_order), replacing the old text blob.
 db.prepare(`
     CREATE TABLE IF NOT EXISTS mods (
         id         INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -97,25 +89,18 @@ db.prepare(`
     )
 `).run();
 
-// Migrate: add version column to existing installs
 try { db.prepare(`ALTER TABLE mods ADD COLUMN version TEXT`).run(); } catch {}
-// Migrate: official flag — 1 = shown in embed (default), 0 = unofficial/hidden
+// Migrate: official flag: 1 = shown in embed (default), 0 = unofficial/hidden
 try { db.prepare(`ALTER TABLE mods ADD COLUMN official INTEGER NOT NULL DEFAULT 1`).run(); } catch {}
 db.prepare(`UPDATE mods SET official = 1 WHERE official IS NULL`).run();
-// Migrate: category, which ops-embed section a mod sits in.
-// 'required' (all clients need it), 'optional' (client-side), 'host' (host only).
-// Maps to DVMP MultiplayerCompatibility: All/Undefined -> required, Client -> optional, Host -> host.
+// Migrate: category = which ops-embed section a mod sits in (required/optional/host),
+// mapped from DVMP MultiplayerCompatibility.
 try { db.prepare(`ALTER TABLE mods ADD COLUMN category TEXT NOT NULL DEFAULT 'required'`).run(); } catch {}
 // Migrate: mod_id, the UMM mod id, so the Connect scan pairs by stable id, not display name.
 try { db.prepare(`ALTER TABLE mods ADD COLUMN mod_id TEXT`).run(); } catch {}
 
-/* -----------------------------------------------------
-   MOD PRESETS
-   Each preset stores its own full snapshot of the mod list
-   (name, url, version, note, official, order), so hosts can swap
-   whole setups and every mod's link/version is preserved per preset.
-   Exactly one preset is active; the live `mods` table mirrors it.
------------------------------------------------------ */
+// Mod presets: each holds a full snapshot of the mod list, so hosts swap whole setups.
+// Exactly one is active; the live `mods` table mirrors it.
 db.prepare(`
     CREATE TABLE IF NOT EXISTS presets (
         id         INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -152,10 +137,7 @@ if (db.prepare(`SELECT COUNT(*) AS c FROM presets`).get().c === 0) {
     console.log(`[Presets] Seeded "Shared Preset" from ${seedMods.length} current mod(s).`);
 }
 
-/* -----------------------------------------------------
-   DEFECT ALERT PREFERENCES
-   Users opt IN to hotbox/defect alerts (default off).
------------------------------------------------------ */
+// Defect alert prefs: opt-in, default off.
 db.prepare(`
     CREATE TABLE IF NOT EXISTS defect_prefs (
         user_id TEXT PRIMARY KEY,
@@ -163,9 +145,7 @@ db.prepare(`
     )
 `).run();
 
-/* -----------------------------------------------------
-   NO-OP EMBED
------------------------------------------------------ */
+// No-op embed
 db.prepare(`
     CREATE TABLE IF NOT EXISTS no_op_embed (
         id INTEGER PRIMARY KEY,
@@ -173,9 +153,7 @@ db.prepare(`
     )
 `).run();
 
-/* -----------------------------------------------------
-   MOVEMENT BOARD TABLES
------------------------------------------------------ */
+// Movement board tables
 db.prepare(`
     CREATE TABLE IF NOT EXISTS movements (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -188,7 +166,6 @@ db.prepare(`
     )
 `).run();
 
-// Safe migrations
 try { db.prepare(`ALTER TABLE movements ADD COLUMN completed INTEGER DEFAULT 0`).run(); } catch {}
 try { db.prepare(`ALTER TABLE movements ADD COLUMN completed_at TEXT`).run(); } catch {}
 
@@ -199,9 +176,7 @@ db.prepare(`
     )
 `).run();
 
-/* -----------------------------------------------------
-   DV SETTINGS TABLE
------------------------------------------------------ */
+// DV settings
 db.prepare(`
     CREATE TABLE IF NOT EXISTS dv_settings (
         id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -211,7 +186,6 @@ db.prepare(`
     )
 `).run();
 
-// Migrate: add dv_url column if it doesn't exist yet
 try { db.prepare(`ALTER TABLE dv_settings ADD COLUMN dv_url TEXT`).run(); } catch {}
 
 db.prepare(`
@@ -235,9 +209,7 @@ db.prepare(`
     }
 }
 
-/* -----------------------------------------------------
-   OPS / HOURS TRACKING
------------------------------------------------------ */
+// Ops / hours tracking
 db.prepare(`
     CREATE TABLE IF NOT EXISTS ops_sessions (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -250,9 +222,8 @@ db.prepare(`
     )
 `).run();
 
-// Migrate: add session_type if not present
 try { db.prepare(`ALTER TABLE ops_sessions ADD COLUMN session_type TEXT NOT NULL DEFAULT 'official'`).run(); } catch {}
-// Migrate: ops_mode — 'standard' or 'interchange' (set at session start from dispatch_settings)
+// Migrate: ops_mode: 'standard' or 'interchange' (set at session start from dispatch_settings)
 try { db.prepare(`ALTER TABLE ops_sessions ADD COLUMN ops_mode TEXT NOT NULL DEFAULT 'standard'`).run(); } catch {}
 
 db.prepare(`
@@ -272,14 +243,13 @@ db.prepare(`
 db.prepare(`UPDATE registrations SET type = 'Yard Crew' WHERE type = 'Shunter'`).run();
 // Rename Dispatcher → Controller
 db.prepare(`UPDATE registrations SET type = 'Controller' WHERE type = 'Dispatcher'`).run();
-// Retire the TrainMaster crew type → fold into Road Crew. The TrainMaster Discord role is untouched (see grdn-bot#14).
+// Retire the TrainMaster crew type → fold into Road Crew. The TrainMaster Discord role is untouched.
 db.prepare(`UPDATE registrations SET type = 'Road Crew' WHERE type = 'TrainMaster'`).run();
 
-// Add active flag — 1 = active, 0 = soft-deleted (kept for records)
+// Add active flag: 1 = active, 0 = soft-deleted (kept for records)
 try { db.prepare(`ALTER TABLE registrations ADD COLUMN active INTEGER NOT NULL DEFAULT 1`).run(); } catch {}
-// Add loco_type — DV locomotive type (e.g. DE2, DH4) for precise train board matching
+// Add loco_type: DV locomotive type (e.g. DE2, DH4) for precise train board matching
 try { db.prepare(`ALTER TABLE registrations ADD COLUMN loco_type TEXT`).run(); } catch {}
-// Ensure existing rows are marked active
 db.prepare(`UPDATE registrations SET active = 1 WHERE active IS NULL`).run();
 
 // Tracks one-time migrations so they never run twice
@@ -305,11 +275,8 @@ if (!bonusGranted) {
     db.prepare(`INSERT INTO ops_meta (key, value) VALUES ('bonus_granted', '1')`).run();
 }
 
-// One-time recalc: remove hours logged from unofficial ops. Unofficial sessions
-// were never meant to count toward the leaderboard, but before session-type
-// gating landed they accrued hours like any other. This clears exactly those
-// rows (matched by their session's type), and nothing else. Guarded so it runs
-// once. New unofficial ops no longer log hours at all.
+// One-time recalc: remove hours that unofficial ops logged before session-type
+// gating. Matched by the session's type, and guarded to run once.
 if (!db.prepare(`SELECT value FROM ops_meta WHERE key = 'unofficial_hours_purged'`).get()) {
     const res = db.prepare(`
         DELETE FROM ops_log
@@ -319,13 +286,8 @@ if (!db.prepare(`SELECT value FROM ops_meta WHERE key = 'unofficial_hours_purged
     console.log(`[Recalc] Cleared ${res.changes} unofficial-op hours row(s) from ops_log.`);
 }
 
-/* -----------------------------------------------------
-   SESSION CREW — explicit opt-in per official session
-   Only users who run /setcrew while a session is active
-   are tracked here. opsVoiceTracker checks this before
-   logging hours, so informal /setcrew users are never
-   auto-enrolled in official ops hours.
------------------------------------------------------ */
+// Session crew: explicit opt-in per official session. opsVoiceTracker checks this
+// before logging hours, so informal /setcrew users are never auto-enrolled.
 db.prepare(`
     CREATE TABLE IF NOT EXISTS session_crew (
         session_id INTEGER NOT NULL,
@@ -334,9 +296,7 @@ db.prepare(`
     )
 `).run();
 
-/* -----------------------------------------------------
-   CREW VOICE CHANNELS
------------------------------------------------------ */
+// Crew voice channels
 db.prepare(`
     CREATE TABLE IF NOT EXISTS crew_vcs (
         channel_id TEXT PRIMARY KEY,
@@ -346,11 +306,7 @@ db.prepare(`
     )
 `).run();
 
-/* -----------------------------------------------------
-   SESSION STATS — per-job attribution
-   One row per /complete, regardless of ops_mode.
-   leg_type is null when ops_mode = 'standard'.
------------------------------------------------------ */
+// Job completions: one row per /complete. leg_type is null when ops_mode = 'standard'.
 db.prepare(`
     CREATE TABLE IF NOT EXISTS job_completions (
         id           INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -368,10 +324,7 @@ db.prepare(`
     )
 `).run();
 
-/* -----------------------------------------------------
-   SESSION STATS — per-player totals, updated live
-   Primary key: (session_id, user_id)
------------------------------------------------------ */
+// Per-player session stats, updated live.
 db.prepare(`
     CREATE TABLE IF NOT EXISTS user_session_stats (
         session_id       INTEGER NOT NULL,
@@ -386,10 +339,7 @@ db.prepare(`
     )
 `).run();
 
-/* -----------------------------------------------------
-   LIFETIME STATS — cumulative per-player totals
-   Updated at each job completion and car-miles push.
------------------------------------------------------ */
+// Cumulative per-player lifetime stats.
 db.prepare(`
     CREATE TABLE IF NOT EXISTS user_lifetime_stats (
         user_id          TEXT PRIMARY KEY,
@@ -403,12 +353,7 @@ db.prepare(`
     )
 `).run();
 
-/* -----------------------------------------------------
-   ACTIVITY LOG — one row per command, button, and modal use.
-   Records who did what, with the arguments they passed, so an
-   action can always be traced back to a person. Written by
-   interactionHandler, read by /activity (admin only).
------------------------------------------------------ */
+// Activity log: one row per command/button/modal, so any action traces to a person.
 db.prepare(`
     CREATE TABLE IF NOT EXISTS activity_log (
         id         INTEGER PRIMARY KEY AUTOINCREMENT,

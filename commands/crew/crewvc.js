@@ -1,6 +1,6 @@
 // commands/crew/crewvc.js
 //
-// Smart crew VC command — context-aware:
+// Smart crew VC command: context-aware:
 //   • Already in a Crew VC → refresh the channel name with your train number
 //   • Not in a Crew VC     → create a new one (and move you in if you're in any VC)
 
@@ -8,6 +8,7 @@ const { SlashCommandBuilder, ChannelType } = require('discord.js');
 const storage = require('../../database/storage');
 const { CREW_VC_CATEGORY_ID, ADMIN_ROLE, DVMP_COMMAND_ROLE } = require('../../config');
 const { hasAnyRole } = require('../../utils/permissions');
+const { crewVcName } = require('../../utils/nickname');
 
 const MAX_CREW_VCS = 10;
 
@@ -30,7 +31,6 @@ module.exports = {
         const member       = interaction.member;
         const voiceChannel = member.voice.channel;
 
-        // ── Already in a Crew VC → refresh the name ───────────────────────────
         if (voiceChannel) {
             const vc = storage.getCrewVCByChannel(voiceChannel.id);
             if (vc) {
@@ -41,7 +41,7 @@ module.exports = {
                         flags: 64,
                     });
                 }
-                const newName = `(${crew.train_number}) | Crew ${vc.crew_number}`;
+                const newName = crewVcName(crew.train_number, vc.crew_number);
                 await voiceChannel.setName(newName).catch(() => {});
                 return interaction.reply({
                     content: `✅ Channel renamed to **${newName}**.`,
@@ -50,7 +50,6 @@ module.exports = {
             }
         }
 
-        // ── Not in a Crew VC → create one ─────────────────────────────────────
         const guildId  = interaction.guild.id;
         const existing = storage.getCrewVCs(guildId);
 
@@ -81,7 +80,7 @@ module.exports = {
         // Auto-name with train number if the creator has one
         const crew = storage.getCrewRaw(interaction.user.id);
         if (crew?.train_number) {
-            await channel.setName(`(${crew.train_number}) | Crew ${crewNumber}`).catch(() => {});
+            await channel.setName(crewVcName(crew.train_number, crewNumber)).catch(() => {});
         }
 
         // Move creator in if they're already in any voice channel

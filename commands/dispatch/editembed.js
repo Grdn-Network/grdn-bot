@@ -3,16 +3,16 @@ const { SlashCommandBuilder } = require('discord.js');
 const db = require('../../database/db');
 const { buildDispatchEmbed, deriveDvConnectUrl } = require('../../utils/dispatchEmbed');
 const { hasAnyRole } = require('../../utils/permissions');
-const { ADMIN_ROLE, HOST_ROLE, DVMP_COMMAND_ROLE, DISPATCH_CHANNEL_ID } = require('../../config');
+const { STAFF_COMMAND_PERMISSIONS, ADMIN_ROLE, HOST_ROLE, DVMP_COMMAND_ROLE, DISPATCH_CHANNEL_ID } = require('../../config');
 
 // Fields only admins may edit. Setup is admin-owned config; the rest
 // (server name/password, RD link/password) is operational and hosts need it
 // every session.
 const ADMIN_ONLY_FIELDS = ['setup_notes'];
 
-// Whitelist — maps choice value → DB column name and display label.
+// Whitelist: maps choice value → DB column name and display label.
 // Column names are hardcoded here, never interpolated from user input.
-// mods_list removed — Required Mods are now managed via /addmod and /removemod
+// mods_list removed: Required Mods are now managed via /addmod and /removemod
 const FIELD_MAP = {
     setup_notes:     { column: 'setup_notes',     label: 'Setup'                    },
     rd_setup:        { column: 'rd_setup',         label: 'Remote Dispatch Setup'    },
@@ -25,6 +25,7 @@ const FIELD_MAP = {
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('editembed')
+        .setDefaultMemberPermissions(STAFF_COMMAND_PERMISSIONS)
         .setDescription('Edit any field in the Operations embed.')
         .addStringOption(option =>
             option.setName('field')
@@ -69,7 +70,7 @@ module.exports = {
             VALUES (1, 'Not set', 'Not set', 'Not set', 'GRDN')
         `).run();
 
-        // Write new value — column name comes from our own whitelist, never from user input
+        // Write new value: column name comes from the whitelist, never from user input
         db.prepare(`UPDATE dispatch_settings SET ${fieldDef.column} = ? WHERE id = 1`).run(value);
 
         // Auto-derive DV connection URL when the Remote Dispatch link is updated
@@ -87,7 +88,7 @@ module.exports = {
         const embedRow = db.prepare(`SELECT message_id FROM dispatch_embed WHERE id = 1`).get();
         if (!embedRow) {
             return interaction.reply({
-                content: `✅ Saved **${fieldDef.label}** — no embed posted yet. Run \`/operembed\` to post it.${dvNote}`,
+                content: `✅ Saved **${fieldDef.label}**: no embed posted yet. Run \`/operembed\` to post it.${dvNote}`,
                 flags: 64
             });
         }
@@ -95,7 +96,7 @@ module.exports = {
         const channel = interaction.guild.channels.cache.get(DISPATCH_CHANNEL_ID);
         if (!channel) {
             return interaction.reply({
-                content: `✅ Saved in DB — dispatch channel not found in cache.${dvNote}`,
+                content: `✅ Saved in DB: dispatch channel not found in cache.${dvNote}`,
                 flags: 64
             });
         }
@@ -103,12 +104,12 @@ module.exports = {
         const msg = await channel.messages.fetch(embedRow.message_id).catch(() => null);
         if (!msg) {
             return interaction.reply({
-                content: `✅ Saved in DB — embed message not found. Run \`/operembed\` to repost.${dvNote}`,
+                content: `✅ Saved in DB: embed message not found. Run \`/operembed\` to repost.${dvNote}`,
                 flags: 64
             });
         }
 
-        // Edit the message — preserve existing buttons by passing msg.components
+        // Edit the message: preserve existing buttons by passing msg.components
         await msg.edit({ embeds: [buildDispatchEmbed()], components: msg.components });
 
         return interaction.reply({

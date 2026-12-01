@@ -2,11 +2,11 @@
 // /preset name:<text>
 //   New name  -> saves the current mods as that preset and makes it active.
 //   Existing  -> saves current mods into the active preset, then loads the chosen one.
-// Presets are deleted manually in the DB. Admins/hosts only. See issue #7.
+// Presets are deleted manually in the DB. Admins/hosts only.
 
 const { SlashCommandBuilder } = require('discord.js');
 const { hasAnyRole } = require('../../utils/permissions');
-const { ADMIN_ROLE, HOST_ROLE, DVMP_COMMAND_ROLE } = require('../../config');
+const { STAFF_COMMAND_PERMISSIONS, ADMIN_ROLE, HOST_ROLE, DVMP_COMMAND_ROLE } = require('../../config');
 const {
     getActivePreset, getPresetByName, listPresetNames,
     snapshotModsToPreset, loadPresetIntoMods, createPresetFromCurrentMods, setActivePreset,
@@ -16,6 +16,7 @@ const { refreshOpsEmbed } = require('../../utils/modOps');
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('preset')
+        .setDefaultMemberPermissions(STAFF_COMMAND_PERMISSIONS)
         .setDescription('Save or switch a mod preset for the Operations embed.')
         .addStringOption(o => o
             .setName('name')

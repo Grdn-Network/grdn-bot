@@ -1,11 +1,10 @@
 // commands/admin/activity.js
 // Reads the central activity log: who ran what, and with which arguments.
 // Admin only, and always ephemeral, so the log stays private.
-// See grdn-bot issue #13.
 
 const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
 const { hasAnyRole } = require('../../utils/permissions');
-const { ADMIN_ROLE } = require('../../config');
+const { STAFF_COMMAND_PERMISSIONS, ADMIN_ROLE } = require('../../config');
 const activityLog = require('../../utils/activityLog');
 
 const DESCRIPTION_LIMIT = 4096;
@@ -13,6 +12,7 @@ const DESCRIPTION_LIMIT = 4096;
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('activity')
+        .setDefaultMemberPermissions(STAFF_COMMAND_PERMISSIONS)
         .setDescription('Look up who ran what.')
         .addUserOption(o =>
             o.setName('user')

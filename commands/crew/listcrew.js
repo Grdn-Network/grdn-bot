@@ -26,10 +26,10 @@ module.exports = {
             const member = await interaction.guild.members.fetch(row.userId)
                 .catch(err => err.code === 10007 ? null : undefined);
             if (member === null) {
-                storage.removeCrew(row.userId); // confirmed left — soft-remove
+                storage.removeCrew(row.userId); // confirmed left: soft-remove
                 continue;
             }
-            if (member === undefined) continue; // fetch error — skip display, keep record
+            if (member === undefined) continue; // fetch error: skip display, keep record
 
             const hasTrainNumber = row.trainNumber && row.trainNumber.trim() !== '';
 
@@ -38,7 +38,7 @@ module.exports = {
                 continue;
             }
 
-            const entry = `• \`${row.trainNumber}\` — <@${row.userId}>`;
+            const entry = `• \`${row.trainNumber}\`: <@${row.userId}>`;
 
             if (row.type === 'Controller') controllers.push(entry);
             else if (row.type === 'Yard Crew')  yardCrew.push(entry);

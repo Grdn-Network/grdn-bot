@@ -1,6 +1,6 @@
 // modals/feedback.js
 // Handles feedback form submission from ex-members.
-// Works in DMs — supportsDM: true.
+// Works in DMs (supportsDM: true).
 // customId format: feedback_modal:{guildId}:{userId}
 
 const { EmbedBuilder } = require('discord.js');
@@ -20,11 +20,11 @@ module.exports = {
 
         // Acknowledge immediately so the modal closes
         await interaction.reply({
-            content: `Thanks for taking the time — it genuinely helps. You're always welcome back.`,
+            content: `Thanks for taking the time: it genuinely helps. You're always welcome back.`,
             flags: 64,
         });
 
-        // Nothing filled in — no point posting to admin channel
+        // Nothing filled in: no point posting to admin channel
         if (!reason && !suggestions) return;
 
         try {

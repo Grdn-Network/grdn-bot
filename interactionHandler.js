@@ -27,7 +27,7 @@ module.exports = (client) => {
             activityLog.capture(interaction.client, {
                 ...actor(interaction), kind, name, detail,
                 status: 'error',
-                error: err?.message ?? String(err),
+                error: activityLog.explainError(err),
             });
             await onError(err);
         }
@@ -55,7 +55,7 @@ module.exports = (client) => {
         }
     }
 
-    // Safe reply helper — works whether interaction is fresh, deferred, or already replied.
+    // Safe reply helper: works whether interaction is fresh, deferred, or already replied.
     async function safeReply(interaction, payload) {
         try {
             if (interaction.replied || interaction.deferred) {
@@ -64,7 +64,7 @@ module.exports = (client) => {
                 await interaction.reply(payload);
             }
         } catch {
-            // Interaction expired or unreachable — nothing we can do
+            // Interaction expired or unreachable: nothing we can do
         }
     }
 
@@ -78,7 +78,6 @@ module.exports = (client) => {
 
     client.on('interactionCreate', async interaction => {
 
-        // ── DM interactions ───────────────────────────────────────────────────
         // Most features are guild-only, but handlers can opt in to DM support
         // by setting supportsDM: true.
         if (!interaction.guild) {
@@ -114,11 +113,8 @@ module.exports = (client) => {
             return;
         }
 
-        // ── Guild interactions ────────────────────────────────────────────────
 
-        // -----------------------------
         // AUTOCOMPLETE HANDLER
-        // -----------------------------
         if (interaction.isAutocomplete()) {
             const command = client.commands.get(interaction.commandName);
             if (!command?.autocomplete) return;
@@ -130,9 +126,7 @@ module.exports = (client) => {
             return;
         }
 
-        // -----------------------------
         // SLASH COMMAND HANDLER
-        // -----------------------------
         if (interaction.isChatInputCommand()) {
             const command = client.commands.get(interaction.commandName);
             if (!command) return;
@@ -156,9 +150,7 @@ module.exports = (client) => {
             return;
         }
 
-        // -----------------------------
         // MODAL SUBMIT HANDLER
-        // -----------------------------
         if (interaction.isModalSubmit()) {
             const handler = findHandler(modalHandlers, interaction.customId);
             if (!handler) return;
@@ -178,9 +170,7 @@ module.exports = (client) => {
             return;
         }
 
-        // -----------------------------
         // BUTTON HANDLER
-        // -----------------------------
         if (!interaction.isButton()) return;
 
         const handler = findHandler(buttonHandlers, interaction.customId);

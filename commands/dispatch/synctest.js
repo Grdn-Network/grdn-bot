@@ -1,19 +1,18 @@
 // commands/dispatch/synctest.js
-// BETA test harness for the mod auto-sync. Simulates a GRDNConnect scan using
-// the current mods (plus two synthetic entries so categories and url
-// normalization are visible), then applies it to the Auto Sync preset. Admin
-// only, and only works while MOD_SYNC_BETA is on. Lets us test the bot half
-// before the Connect sender exists.
+// Beta test harness for the mod auto-sync. Simulates a GRDNConnect scan using the
+// current mods plus two synthetic entries, then applies it to the Auto Sync preset.
+// Admin only, and only while MOD_SYNC_BETA is on.
 
 const { SlashCommandBuilder } = require('discord.js');
 const db = require('../../database/db');
 const { hasAnyRole } = require('../../utils/permissions');
-const { ADMIN_ROLE, MOD_SYNC_BETA, SYNC_PRESET_NAME } = require('../../config');
+const { STAFF_COMMAND_PERMISSIONS, ADMIN_ROLE, MOD_SYNC_BETA, SYNC_PRESET_NAME } = require('../../config');
 const { applyScan } = require('../../utils/modSync');
 
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('synctest')
+        .setDefaultMemberPermissions(STAFF_COMMAND_PERMISSIONS)
         .setDescription('BETA: simulate a Connect mod scan into the Auto Sync preset (admin).'),
 
     async execute(interaction) {

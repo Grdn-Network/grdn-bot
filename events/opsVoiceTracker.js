@@ -15,13 +15,13 @@ module.exports = (client) => {
             const oldChannel = oldState.channel;
             const newChannel = newState.channel;
 
-            // Left voice entirely — close their open ops entry if one exists
+            // Left voice entirely: close their open ops entry if one exists
             if (oldChannel && !newChannel) {
                 storage.closeOpsEntry(userId, guildId, now);
                 return;
             }
 
-            // Joined voice — open an ops entry only if:
+            // Joined voice: open an ops entry only if:
             // 1. An official session is active (/syncop was run)
             // 2. They explicitly opted in via /setcrew during this session (session_crew)
             // 3. They have a valid type + train number
@@ -44,7 +44,7 @@ module.exports = (client) => {
                 storage.openOpsEntry(userId, guildId, session.id, category, now);
             }
 
-            // Moved between channels — still in voice, no change to ops tracking
+            // Moved between channels: still in voice, no change to ops tracking
         } catch (err) {
             console.error('[opsVoiceTracker] Error:', err);
         }

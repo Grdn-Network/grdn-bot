@@ -2,7 +2,7 @@
 const { SlashCommandBuilder } = require('discord.js');
 const storage = require('../../database/storage');
 const { updateTrainBoard } = require('../../utils/trainBoard');
-const { buildNickname } = require('../../utils/nickname');
+const { buildNickname, crewVcName } = require('../../utils/nickname');
 const { hasAnyRole } = require('../../utils/permissions');
 const { TRAIN_BOARD_CHANNEL_ID, STAFF_ROLES } = require('../../config');
 
@@ -16,13 +16,41 @@ function enrollIfSessionActive(userId, guildId, type, trainNumber, isInVC) {
     const session = storage.getActiveSession(guildId);
     if (!session) return;
     const category = storage.classifyCategory(type, trainNumber);
-    if (!category) return; // no valid type or train number — don't enroll
+    if (!category) return; // no valid type or train number: don't enroll
     storage.addToSessionCrew(session.id, userId); // opt in regardless of VC status
     // Only official ops and stress tests accrue hours. Unofficial crew are still
     // tracked as participants so end-op nickname cleanup still covers them.
     if (isInVC && storage.sessionTracksHours(session)) {
         storage.openOpsEntry(userId, guildId, session.id, category, Date.now());
     }
+}
+
+// Push a saved crew profile to Discord: set the member's nickname, and when full is set
+// (an op context) enroll them in the active session and rename their crew VC. Returns the
+// owner note shown only when a member edits their own profile, since bots cannot rename
+// the server owner.
+async function syncProfile(interaction, { userIdToEdit, type, train, preferredName, full }) {
+    const guildMember = await interaction.guild.members.fetch(userIdToEdit).catch(() => null);
+    if (!guildMember) return '';
+
+    const nick = buildNickname(type, train, preferredName);
+    await guildMember.setNickname(nick).catch(() => {});
+
+    if (full) {
+        const inVC = !!guildMember.voice.channel;
+        enrollIfSessionActive(userIdToEdit, interaction.guild.id, type, train, inVC);
+        if (inVC && train) {
+            const vc = storage.getCrewVCByChannel(guildMember.voice.channel.id);
+            if (vc) {
+                await guildMember.voice.channel.setName(crewVcName(train, vc.crew_number)).catch(() => {});
+            }
+        }
+    }
+
+    if (guildMember.id === interaction.guild.ownerId && userIdToEdit === interaction.user.id) {
+        return `\n⚠️ Discord doesn't allow bots to rename the server owner. Set your nickname manually: \`${nick}\``;
+    }
+    return '';
 }
 
 module.exports = {
@@ -119,15 +147,9 @@ module.exports = {
             await interaction.deferReply({ ephemeral: true });
 
             // Keep the nickname in sync, but do not enroll, rename crew VCs, or touch the board.
-            let ownerNote = '';
-            const guildMember = await interaction.guild.members.fetch(userIdToEdit).catch(() => null);
-            if (guildMember) {
-                const nick = buildNickname(keptType, keptTrain, newName);
-                await guildMember.setNickname(nick).catch(() => {});
-                if (guildMember.id === interaction.guild.ownerId && userIdToEdit === interaction.user.id) {
-                    ownerNote = `\n⚠️ Discord doesn't allow bots to rename the server owner. Set your nickname manually: \`${nick}\``;
-                }
-            }
+            const ownerNote = await syncProfile(interaction, {
+                userIdToEdit, type: keptType, train: keptTrain, preferredName: newName, full: false,
+            });
 
             const savedPart = preferredName ? 'Saved your preferred name.' : 'No profile changes applied.';
             let ignoredLine = '';
@@ -184,28 +206,9 @@ module.exports = {
 
             await interaction.deferReply({ ephemeral: true });
 
-            const guildMember = await interaction.guild.members.fetch(userIdToEdit).catch(() => null);
-            let ownerNote = '';
-            if (guildMember) {
-                const targetNick = buildNickname(type, trainNumber, preferredName);
-                await guildMember.setNickname(targetNick).catch(() => {});
-                const inVC = !!guildMember.voice.channel;
-                enrollIfSessionActive(userIdToEdit, interaction.guild.id, type, trainNumber, inVC);
-
-                // If the user is in a Crew VC, refresh the channel name with their new train number
-                if (inVC && trainNumber) {
-                    const vc = storage.getCrewVCByChannel(guildMember.voice.channel.id);
-                    if (vc) {
-                        await guildMember.voice.channel
-                            .setName(`(${trainNumber}) | Crew ${vc.crew_number}`)
-                            .catch(() => {});
-                    }
-                }
-
-                if (guildMember.id === interaction.guild.ownerId && userIdToEdit === interaction.user.id) {
-                    ownerNote = `\n⚠️ Discord doesn't allow bots to rename the server owner. Set your nickname manually: \`${targetNick}\``;
-                }
-            }
+            const ownerNote = await syncProfile(interaction, {
+                userIdToEdit, type, train: trainNumber, preferredName, full: true,
+            });
 
             await updateTrainBoard(interaction.client, interaction.guild.id, TRAIN_BOARD_CHANNEL_ID)
                 .catch(err => console.error('[TrainBoard] Update failed:', err));
@@ -258,28 +261,9 @@ module.exports = {
 
         await interaction.deferReply({ ephemeral: true });
 
-        const guildMember = await interaction.guild.members.fetch(userIdToEdit).catch(() => null);
-        let ownerNote = '';
-        if (guildMember) {
-            const targetNick = buildNickname(newType, newTrain, newPreferred);
-            await guildMember.setNickname(targetNick).catch(() => {});
-            const inVC = !!guildMember.voice.channel;
-            enrollIfSessionActive(userIdToEdit, interaction.guild.id, newType, newTrain, inVC);
-
-            // If the user is in a Crew VC, refresh the channel name with their new train number
-            if (inVC && newTrain) {
-                const vc = storage.getCrewVCByChannel(guildMember.voice.channel.id);
-                if (vc) {
-                    await guildMember.voice.channel
-                        .setName(`(${newTrain}) | Crew ${vc.crew_number}`)
-                        .catch(() => {});
-                }
-            }
-
-            if (guildMember.id === interaction.guild.ownerId) {
-                ownerNote = `\n⚠️ Discord doesn't allow bots to rename the server owner. Set your nickname manually: \`${targetNick}\``;
-            }
-        }
+        const ownerNote = await syncProfile(interaction, {
+            userIdToEdit, type: newType, train: newTrain, preferredName: newPreferred, full: true,
+        });
 
         await updateTrainBoard(interaction.client, interaction.guild.id, TRAIN_BOARD_CHANNEL_ID)
             .catch(err => console.error('[TrainBoard] Update failed:', err));

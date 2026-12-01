@@ -1,15 +1,7 @@
 // utils/staleSessions.js
-// Safety net for an op that was started and never ended.
-//
-// Leaving voice already closes a user's hours entry on its own, so an empty
-// channel is harmless. The only real exposure is someone parked in a VC after
-// the op is socially over: their entry stays open, and getUserHours counts an
-// open entry as live time, so their hours climb indefinitely.
-//
-// This closes any session left open far longer than a real op could run, which
-// writes final minutes and closes the entries. Note that closing orphans on
-// startup would be wrong: update.bat restarts the bot mid-op, so that would end
-// live sessions. Ageing them out is the safe version.
+// Closes an op left open far longer than a real op runs: an entry parked open in a VC
+// keeps counting as live time, so hours climb forever. Age-out, not close-on-startup:
+// update.bat restarts the bot mid-op, which would otherwise end live sessions.
 
 const { EmbedBuilder } = require('discord.js');
 const db = require('../database/db');
@@ -23,7 +15,6 @@ const { closeOpsChannels } = require('./opsGate');
 // No real op runs this long, so anything older is a forgotten End Op.
 const MAX_SESSION_MS = 18 * 60 * 60 * 1000;
 
-// How often to look for them.
 const SWEEP_INTERVAL_MS = 30 * 60 * 1000;
 
 /** Closes any session that has been open longer than MAX_SESSION_MS. Never throws. */
@@ -33,8 +24,7 @@ async function sweepStaleSessions(client) {
             const now   = Date.now();
             const hours = ((now - session.started_at) / 3_600_000).toFixed(1);
 
-            // closeSession writes final minutes for every open entry and clears
-            // session_crew, which is what actually stops the hours clock.
+            // closeSession writes final minutes and clears session_crew: stops the clock.
             const closedId = storage.closeSession(session.guild_id, client.user?.id ?? null, now);
             if (!closedId) continue;
 

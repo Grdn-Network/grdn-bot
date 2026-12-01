@@ -1,9 +1,9 @@
 // commands/dispatch/mod.js
 // /mod action:[add|edit|remove] name: [version:] [url:] [note:]
 //
-//   add    — add a new mod (or fully update an existing one)
-//   edit   — update specific fields of a mod (leave others untouched)
-//   remove — delete a mod from the list
+//   add   : add a new mod (or fully update an existing one)
+//   edit  : update specific fields of a mod (leave others untouched)
+//   remove: delete a mod from the list
 //
 // Every change is confirmed first (it modifies the active preset), then applied
 // and saved back into that preset. Whole mod setups are managed with /preset.
@@ -11,22 +11,23 @@
 const { SlashCommandBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
 const db = require('../../database/db');
 const { hasAnyRole } = require('../../utils/permissions');
-const { ADMIN_ROLE, HOST_ROLE, DVMP_COMMAND_ROLE } = require('../../config');
+const { STAFF_COMMAND_PERMISSIONS, ADMIN_ROLE, HOST_ROLE, DVMP_COMMAND_ROLE } = require('../../config');
 const { getActivePreset } = require('../../utils/presets');
 const modPending = require('../../utils/modPending');
 
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('mod')
+        .setDefaultMemberPermissions(STAFF_COMMAND_PERMISSIONS)
         .setDescription('Manage the Required Mods section of the Operations embed.')
         .addStringOption(o => o
             .setName('action')
             .setDescription('What to do')
             .setRequired(true)
             .addChoices(
-                { name: 'Add — add or fully update a mod',        value: 'add'    },
-                { name: 'Edit — update specific fields of a mod', value: 'edit'   },
-                { name: 'Remove — delete a mod from the list',    value: 'remove' },
+                { name: 'Add: add or fully update a mod',        value: 'add'    },
+                { name: 'Edit: update specific fields of a mod', value: 'edit'   },
+                { name: 'Remove: delete a mod from the list',    value: 'remove' },
                 { name: 'Category - move a mod between sections', value: 'category' },
             )
         )
