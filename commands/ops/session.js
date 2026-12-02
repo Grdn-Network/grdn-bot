@@ -21,7 +21,7 @@ const { isOpsEvent }                             = require('../../utils/opsEvent
 const { sendLog }                                = require('../../logging/logHelper');
 const loggingConfig                              = require('../../config/logging.json');
 const { STAFF_COMMAND_PERMISSIONS,
-    ADMIN_ROLE, HOST_ROLE, DISPATCH_QUAL_ROLE, DVMP_COMMAND_ROLE,
+    ADMIN_ROLE, HOST_ROLE, DISPATCH_QUAL_ROLE, DVMP_COMMAND_ROLE, MEMBER_ROLE,
     DISPATCH_CHANNEL_ID, TRAIN_BOARD_CHANNEL_ID, OPS_CATEGORY_ID,
 } = require('../../config');
 const { requireCategory } = require('../../utils/commandChannel');
@@ -383,6 +383,21 @@ async function handleEnd(interaction) {
     storage.clearAllAssignments(guild.id);
     await deleteAllCrewVCs(guild.client, guild.id);
 
+    // After closeSession, which has written this op's minutes.
+    const promoted = [];
+    if (sessionId) {
+        for (const userId of storage.getMembersReachingHour(sessionId)) {
+            const member = await guild.members.fetch(userId).catch(() => null);
+            if (!member || member.roles.cache.has(MEMBER_ROLE)) continue;
+            try {
+                await member.roles.add(MEMBER_ROLE);
+                promoted.push(userId);
+            } catch (err) {
+                console.error('[session end] member grant failed:', userId, err.message);
+            }
+        }
+    }
+
     // Close the ops channels now the op is over.
     let opsClose = null;
     try {
@@ -429,6 +444,14 @@ async function handleEnd(interaction) {
         )
         .setTimestamp()
         .setFooter({ text: 'GRDN Ops' });
+
+    if (promoted.length) {
+        logEmbed.addFields({
+            name: 'Member granted',
+            value: promoted.map(id => `<@${id}>`).join(', '),
+            inline: false,
+        });
+    }
 
     sendLog(interaction.client, loggingConfig.logChannel, logEmbed);
 
