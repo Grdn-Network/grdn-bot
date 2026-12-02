@@ -64,10 +64,9 @@ module.exports = {
     SCAM_BURST_WINDOW_MS: 60 * 1000,
     SCAM_BURST_THRESHOLD: 2,
 
-    // Earned after a first op. Not gated on by anything; kept as a known role id.
-    // MEMBER_AUTOSTRIP can strip it from newcomers (off for now).
+    // Granted at an hour of counted op time, evaluated when an op the holder
+    // attended ends (see handleEnd in commands/ops/session.js).
     MEMBER_ROLE: '1474628279213228204',
-    MEMBER_AUTOSTRIP: false,
 
     // Mod auto-sync beta: host POSTs scanned mods to /mod-sync, filling the Auto Sync
     // preset. Off unless MOD_SYNC_BETA=true in .env.

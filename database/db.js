@@ -286,6 +286,12 @@ if (!db.prepare(`SELECT value FROM ops_meta WHERE key = 'unofficial_hours_purged
     console.log(`[Recalc] Cleared ${res.changes} unofficial-op hours row(s) from ops_log.`);
 }
 
+// Member eligibility counts op time from the first boot of this feature onward, so
+// ops logged before the role gate shipped never grant Member. Recorded once.
+if (!db.prepare(`SELECT value FROM ops_meta WHERE key = 'member_eligibility_start'`).get()) {
+    db.prepare(`INSERT INTO ops_meta (key, value) VALUES ('member_eligibility_start', ?)`).run(String(Date.now()));
+}
+
 // Session crew: explicit opt-in per official session. opsVoiceTracker checks this
 // before logging hours, so informal /setcrew users are never auto-enrolled.
 db.prepare(`
