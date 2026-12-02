@@ -121,15 +121,13 @@ function getUserHours(userId) {
     return totals;
 }
 
-// Users from the closing session who have reached an hour of counted op time since the
-// eligibility cutoff. Only closed entries at or after the cutoff count, so ops logged
-// before the role gate shipped never qualify anyone. 60 minutes is the hour.
+// Users from the closing op who have reached an hour of counted op time since the cutoff.
 function getMembersReachingHour(sessionId) {
     const row = db.prepare(`SELECT value FROM ops_meta WHERE key = 'member_eligibility_start'`).get();
     const cutoff = row ? Number(row.value) : Date.now();
     return db.prepare(`
         SELECT user_id FROM ops_log
-        WHERE end_at IS NOT NULL AND start_at >= ?
+        WHERE end_at IS NOT NULL AND start_at >= ? AND session_id IS NOT NULL
           AND user_id IN (SELECT DISTINCT user_id FROM ops_log WHERE session_id = ?)
         GROUP BY user_id
         HAVING SUM(minutes) >= 60

@@ -64,8 +64,7 @@ module.exports = {
     SCAM_BURST_WINDOW_MS: 60 * 1000,
     SCAM_BURST_THRESHOLD: 2,
 
-    // Granted at an hour of counted op time, evaluated when an op the holder
-    // attended ends (see handleEnd in commands/ops/session.js).
+    // Granted at End Op once the holder reaches an hour of op time.
     MEMBER_ROLE: '1474628279213228204',
 
     // Mod auto-sync beta: host POSTs scanned mods to /mod-sync, filling the Auto Sync

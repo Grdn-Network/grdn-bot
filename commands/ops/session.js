@@ -383,8 +383,7 @@ async function handleEnd(interaction) {
     storage.clearAllAssignments(guild.id);
     await deleteAllCrewVCs(guild.client, guild.id);
 
-    // Grant Member to anyone from this op who has now reached an hour of counted op
-    // time. The bot role sits above Member, so a failed add is logged and End carries on.
+    // After closeSession, which has written this op's minutes.
     const promoted = [];
     if (sessionId) {
         for (const userId of storage.getMembersReachingHour(sessionId)) {
@@ -446,7 +445,6 @@ async function handleEnd(interaction) {
         .setTimestamp()
         .setFooter({ text: 'GRDN Ops' });
 
-    // Name the promotions only when there were any.
     if (promoted.length) {
         logEmbed.addFields({
             name: 'Member granted',
