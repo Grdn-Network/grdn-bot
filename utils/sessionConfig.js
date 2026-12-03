@@ -81,8 +81,10 @@ async function pushSessionConfig(guild, { force = false, mint = false, reason = 
             body:    JSON.stringify({
                 botUrl,
                 secret: tokens.hostToken,
-                channels,
+                // Before channels: the host reads the first quoted run after the key, so a
+                // crew VC named modSync must not sit ahead of the real field.
                 ...(modSync ? { modSync } : {}),
+                channels,
             }),
             timeout: PUSH_TIMEOUT_MS,
         });
