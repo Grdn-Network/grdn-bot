@@ -21,7 +21,7 @@ const { isOpsEvent }                             = require('../../utils/opsEvent
 const { sendLog }                                = require('../../logging/logHelper');
 const loggingConfig                              = require('../../config/logging.json');
 const { STAFF_COMMAND_PERMISSIONS,
-    ADMIN_ROLE, HOST_ROLE, DISPATCH_QUAL_ROLE, DVMP_COMMAND_ROLE, MEMBER_ROLE,
+    ADMIN_ROLE, HOST_ROLE, DISPATCH_QUAL_ROLE, DVMP_COMMAND_ROLE, MEMBER_ROLE, NEWCOMER_ROLE,
     DISPATCH_CHANNEL_ID, TRAIN_BOARD_CHANNEL_ID, OPS_CATEGORY_ID,
 } = require('../../config');
 const { requireCategory } = require('../../utils/commandChannel');
@@ -383,17 +383,31 @@ async function handleEnd(interaction) {
     storage.clearAllAssignments(guild.id);
     await deleteAllCrewVCs(guild.client, guild.id);
 
-    // After closeSession, which has written this op's minutes.
+    // After closeSession, which has written this op's minutes. 60 min of op time (an
+    // hour) grants Member; 300 min (five hours) drops Newcomer. The hour set contains
+    // the five-hour set, so iterate it once and fetch each candidate a single time.
     const promoted = [];
+    const newcomerRemoved = [];
     if (sessionId) {
-        for (const userId of storage.getMembersReachingHour(sessionId)) {
+        const atFiveHours = new Set(storage.getUsersReachingMinutes(sessionId, 300));
+        for (const userId of storage.getUsersReachingMinutes(sessionId, 60)) {
             const member = await guild.members.fetch(userId).catch(() => null);
-            if (!member || member.roles.cache.has(MEMBER_ROLE)) continue;
-            try {
-                await member.roles.add(MEMBER_ROLE);
-                promoted.push(userId);
-            } catch (err) {
-                console.error('[session end] member grant failed:', userId, err.message);
+            if (!member) continue;
+            if (!member.roles.cache.has(MEMBER_ROLE)) {
+                try {
+                    await member.roles.add(MEMBER_ROLE);
+                    promoted.push(userId);
+                } catch (err) {
+                    console.error('[session end] member grant failed:', userId, err.message);
+                }
+            }
+            if (atFiveHours.has(userId) && member.roles.cache.has(NEWCOMER_ROLE)) {
+                try {
+                    await member.roles.remove(NEWCOMER_ROLE);
+                    newcomerRemoved.push(userId);
+                } catch (err) {
+                    console.error('[session end] newcomer removal failed:', userId, err.message);
+                }
             }
         }
     }
@@ -449,6 +463,13 @@ async function handleEnd(interaction) {
         logEmbed.addFields({
             name: 'Member granted',
             value: promoted.map(id => `<@${id}>`).join(', '),
+            inline: false,
+        });
+    }
+    if (newcomerRemoved.length) {
+        logEmbed.addFields({
+            name: 'Newcomer removed',
+            value: newcomerRemoved.map(id => `<@${id}>`).join(', '),
             inline: false,
         });
     }

@@ -121,8 +121,9 @@ function getUserHours(userId) {
     return totals;
 }
 
-// Users from the closing op who have reached an hour of counted op time since the cutoff.
-function getMembersReachingHour(sessionId) {
+// Users from the closing op whose counted op time since the cutoff reaches the given
+// minutes. Only closed entries at or after the cutoff and tied to a session count.
+function getUsersReachingMinutes(sessionId, minutes) {
     const row = db.prepare(`SELECT value FROM ops_meta WHERE key = 'member_eligibility_start'`).get();
     const cutoff = row ? Number(row.value) : Date.now();
     return db.prepare(`
@@ -130,8 +131,8 @@ function getMembersReachingHour(sessionId) {
         WHERE end_at IS NOT NULL AND start_at >= ? AND session_id IS NOT NULL
           AND user_id IN (SELECT DISTINCT user_id FROM ops_log WHERE session_id = ?)
         GROUP BY user_id
-        HAVING SUM(minutes) >= 60
-    `).all(cutoff, sessionId).map(r => r.user_id);
+        HAVING SUM(minutes) >= ?
+    `).all(cutoff, sessionId, minutes).map(r => r.user_id);
 }
 
 // SESSION CREW
@@ -165,7 +166,7 @@ module.exports = {
     closeSession,
     getOpsAttended,
     getUserHours,
-    getMembersReachingHour,
+    getUsersReachingMinutes,
     addToSessionCrew,
     isInSessionCrew,
     getSessionCrew,
