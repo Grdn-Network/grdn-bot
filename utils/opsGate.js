@@ -4,7 +4,7 @@
 // each touched overwrite and restores exactly that on open, so a channel's own setup
 // survives (snapshot presence = the "closed" flag). Editing overwrites needs Manage Roles.
 
-const { ChannelType } = require('discord.js');
+const { ChannelType, MessageFlags } = require('discord.js');
 const storage = require('../database/storage');
 const {
     OPS_CHAT_CHANNEL_ID, OPS_CATEGORY_ID, OPS_EVENT_VOICE_ID,
@@ -100,7 +100,7 @@ async function postLockNotice(guild) {
                 return true;
             }
         }
-        const msg = await channel.send({ content: LOCK_NOTICE, allowedMentions: { parse: [] } });
+        const msg = await channel.send({ content: LOCK_NOTICE, allowedMentions: { parse: [] }, flags: MessageFlags.SuppressNotifications });
         storage.setOpsLockNoticeId(guild.id, msg.id);
         return true;
     } catch (err) {
