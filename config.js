@@ -11,6 +11,7 @@ module.exports = {
     ADMIN_CHANNEL_ID: '1474624720073920563',
     OPS_CHAT_CHANNEL_ID: '1498270262632910868', // #ops-chat; in-game commands must run here
     OPS_CATEGORY_ID: '1474550973878767660',     // ops category; /session allowed anywhere under it
+    OPS_EVENT_VOICE_ID: '1474693878924705802',  // Ops Radio East; ops events are set here, so the gate keeps it visible
 
     // Role IDs
     ADMIN_ROLE: '1474625834798022828',
