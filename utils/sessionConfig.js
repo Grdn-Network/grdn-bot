@@ -3,9 +3,10 @@
 // cadence live here, not in the mod, which only stores what it is given.
 const fetch = require('node-fetch');
 const { ChannelType } = require('discord.js');
-const { CREW_VC_CATEGORY_ID } = require('../config');
+const { CREW_VC_CATEGORY_ID, MOD_SYNC_BETA, SYNC_PRESET_NAME } = require('../config');
 const { cfAccessHeaders } = require('./hostConnect');
 const sessionAuth = require('./sessionAuth');
+const { getActivePreset } = require('./presets');
 const storage = require('../database/storage');
 
 const PUSH_TIMEOUT_MS = 3000;
@@ -22,8 +23,16 @@ function crewChannels(guild) {
 }
 
 // Tokens are left out: they change only when minted, and a mint always forces a push.
-function fingerprint(botUrl, channels) {
-    return JSON.stringify([botUrl, channels]);
+function fingerprint(botUrl, channels, modSync) {
+    return JSON.stringify([botUrl, channels, modSync]);
+}
+
+// "1" when the mod-sync beta is on and Auto Sync is the active preset, so the host scans
+// and pushes its mods; null otherwise. A string, since the mod reads the field as JSON text.
+function modSyncFlag() {
+    const on = MOD_SYNC_BETA
+        && getActivePreset()?.name?.toLowerCase() === SYNC_PRESET_NAME.toLowerCase();
+    return on ? '1' : null;
 }
 
 // A crew VC under the ops category, so unrelated channel edits do not trigger a push.
@@ -56,7 +65,8 @@ async function pushSessionConfig(guild, { force = false, mint = false, reason = 
     }
 
     const channels = crewChannels(guild);
-    const stamp    = fingerprint(botUrl, channels);
+    const modSync  = modSyncFlag();
+    const stamp    = fingerprint(botUrl, channels, modSync);
 
     if (!force && lastPushed.get(connectUrl) === stamp) {
         return { pushed: false, skipped: 'unchanged' };
@@ -72,6 +82,7 @@ async function pushSessionConfig(guild, { force = false, mint = false, reason = 
                 botUrl,
                 secret: tokens.hostToken,
                 channels,
+                ...(modSync ? { modSync } : {}),
             }),
             timeout: PUSH_TIMEOUT_MS,
         });
@@ -83,7 +94,7 @@ async function pushSessionConfig(guild, { force = false, mint = false, reason = 
         }
 
         lastPushed.set(connectUrl, stamp);
-        console.log(`[SessionConfig] Pushed to host: ${channels.length} channel(s)${why}`);
+        console.log(`[SessionConfig] Pushed to host: ${channels.length} channel(s)${modSync ? ', mod sync' : ''}${why}`);
         return { pushed: true };
     } catch (err) {
         // Unknown host state: drop the fingerprint so the next attempt pushes.

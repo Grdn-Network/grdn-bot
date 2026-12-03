@@ -6,12 +6,14 @@
 
 const { SlashCommandBuilder } = require('discord.js');
 const { hasAnyRole } = require('../../utils/permissions');
-const { STAFF_COMMAND_PERMISSIONS, ADMIN_ROLE, HOST_ROLE, DVMP_COMMAND_ROLE } = require('../../config');
+const { STAFF_COMMAND_PERMISSIONS, ADMIN_ROLE, HOST_ROLE, DVMP_COMMAND_ROLE, SYNC_PRESET_NAME } = require('../../config');
 const {
     getActivePreset, getPresetByName, listPresetNames,
     snapshotModsToPreset, loadPresetIntoMods, createPresetFromCurrentMods, setActivePreset,
 } = require('../../utils/presets');
 const { refreshOpsEmbed } = require('../../utils/modOps');
+const { pushSessionConfig } = require('../../utils/sessionConfig');
+const storage = require('../../database/storage');
 
 module.exports = {
     data: new SlashCommandBuilder()
@@ -66,6 +68,14 @@ module.exports = {
         loadPresetIntoMods(target.id);
         setActivePreset(target.id);
         await refreshOpsEmbed(interaction);
+
+        // Switching to Auto Sync mid-op pushes now so the host starts syncing without
+        // waiting for the 10-minute reconcile. Other switches ride the normal cadence.
+        if (target.name.toLowerCase() === SYNC_PRESET_NAME.toLowerCase()
+            && storage.getActiveSession(interaction.guild.id)) {
+            pushSessionConfig(interaction.guild, { force: true, reason: 'auto sync on' })
+                .catch(err => console.error('[preset] auto sync push failed:', err.message));
+        }
 
         const savedNote = active ? `Saved **${active.name}**, and ` : '';
         return interaction.editReply({
