@@ -34,6 +34,7 @@ module.exports = {
         '1503297126585860187', // DVMP Command
     ],
 
+    // Removed at End Op once the holder reaches five hours of op time.
     NEWCOMER_ROLE: '1474628430149718141',
 
     CREW_VC_CATEGORY_ID: '1474550973878767660', // category Crew VCs are created under
@@ -65,10 +66,8 @@ module.exports = {
     SCAM_BURST_WINDOW_MS: 60 * 1000,
     SCAM_BURST_THRESHOLD: 2,
 
-    // Earned after a first op. Not gated on by anything; kept as a known role id.
-    // MEMBER_AUTOSTRIP can strip it from newcomers (off for now).
+    // Granted at End Op once the holder reaches an hour of op time.
     MEMBER_ROLE: '1474628279213228204',
-    MEMBER_AUTOSTRIP: false,
 
     // Mod auto-sync beta: host POSTs scanned mods to /mod-sync, filling the Auto Sync
     // preset. Off unless MOD_SYNC_BETA=true in .env.

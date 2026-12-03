@@ -21,7 +21,7 @@ const { isOpsEvent }                             = require('../../utils/opsEvent
 const { sendLog }                                = require('../../logging/logHelper');
 const loggingConfig                              = require('../../config/logging.json');
 const { STAFF_COMMAND_PERMISSIONS,
-    ADMIN_ROLE, HOST_ROLE, DISPATCH_QUAL_ROLE, DVMP_COMMAND_ROLE,
+    ADMIN_ROLE, HOST_ROLE, DISPATCH_QUAL_ROLE, DVMP_COMMAND_ROLE, MEMBER_ROLE, NEWCOMER_ROLE,
     DISPATCH_CHANNEL_ID, TRAIN_BOARD_CHANNEL_ID, OPS_CATEGORY_ID,
 } = require('../../config');
 const { requireCategory } = require('../../utils/commandChannel');
@@ -236,8 +236,9 @@ async function handleStart(interaction) {
 
     // Open the ops channels for the session and announce it. Await the open so the
     // channels are usable by the time the reply lands; the announcement is best effort.
+    let opsOpen = null;
     try {
-        await openOpsChannels(interaction.guild);
+        opsOpen = await openOpsChannels(interaction.guild);
     } catch (err) {
         console.error('[Session] open ops channels failed:', err.message);
     }
@@ -276,25 +277,36 @@ async function handleStart(interaction) {
     updateTrainBoard(interaction.client, interaction.guild.id, TRAIN_BOARD_CHANNEL_ID)
         .catch(err => console.error('[TrainBoard] session start update failed:', err));
 
+    const openLine = !opsOpen
+        ? 'failed (see bot console)'
+        : opsOpen.channels === 0
+            ? 'already open'
+            : opsOpen.failed
+                ? `open, failed edits: ${opsOpen.failed} (see bot console)`
+                : `open (${opsOpen.channels})`;
+
+    // No response or a 5xx (Cloudflare 502/530) means the host's game or tunnel is down.
+    const gameOffline = Boolean(pushResult.error) || pushResult.status >= 500;
+
     return interaction.editReply({
         content:
             `✅ ${sessionTypeLabel} ops session open.\n` +
             `• Crew: run **/setcrew** with your **train number** to join\n` +
-            `• Dispatch embed: ${embedStatus}` +
-            pushWarning(pushResult),
+            `• Ops channels: **${openLine}**\n` +
+            (gameOffline
+                ? '• Game: not reachable, which is expected if Derail Valley with GRDNConnect isn\'t running yet. Once it is, radio and voice switching connect within 10 minutes. Set Server Name and Password with `/editembed`.'
+                : `• Dispatch embed: ${embedStatus}` + pushWarning(pushResult)),
     });
 }
 
 // A failed session-config push as a line for the /session start reply, so the opener
-// sees a refused or unreachable host. Returns '' on success. No token or URL, safe to show.
+// sees a refused host or an unsent config. Returns '' on success. No token or URL, safe to show.
 function pushWarning(result) {
     if (!result || result.pushed) return '';
     if (result.status === 403)
-        return '\n\n⚠️ The host refused the config (403). Check the host\'s connect.cfg bot URL and the bot\'s BOT_PUBLIC_URL; if every host shows this, check the Cloudflare Access service token. Fix it, then rerun **/session start**.';
+        return '\n\n⚠️ The host refused the config (403). Check the host\'s connect.cfg bot URL and the bot\'s BOT_PUBLIC_URL; if every host shows this, check the Cloudflare Access service token. Fix it; the bot retries every 10 minutes.';
     if (result.status)
-        return `\n\n⚠️ The host rejected the config push (HTTP ${result.status}). Radio and voice switching will not work until it is resolved, then rerun **/session start**.`;
-    if (result.error)
-        return '\n\n⚠️ The host could not be reached to receive its config. Radio and voice switching will not work until the host is online, then rerun **/session start**.';
+        return `\n\n⚠️ The host rejected the config push (HTTP ${result.status}). Radio and voice switching will not work until it is resolved; the bot retries every 10 minutes.`;
     if (result.skipped === 'BOT_PUBLIC_URL unset')
         return '\n\n⚠️ The bot\'s public URL is not configured, so the host was not sent its config. Ask an admin to set BOT_PUBLIC_URL on the bot host.';
     if (result.skipped)
@@ -371,12 +383,53 @@ async function handleEnd(interaction) {
     storage.clearAllAssignments(guild.id);
     await deleteAllCrewVCs(guild.client, guild.id);
 
+    // After closeSession, which has written this op's minutes. 60 min of op time (an
+    // hour) grants Member; 300 min (five hours) drops Newcomer. The hour set contains
+    // the five-hour set, so iterate it once and fetch each candidate a single time.
+    const promoted = [];
+    const newcomerRemoved = [];
+    if (sessionId) {
+        const atFiveHours = new Set(storage.getUsersReachingMinutes(sessionId, 300));
+        for (const userId of storage.getUsersReachingMinutes(sessionId, 60)) {
+            const member = await guild.members.fetch(userId).catch(() => null);
+            if (!member) continue;
+            if (!member.roles.cache.has(MEMBER_ROLE)) {
+                try {
+                    await member.roles.add(MEMBER_ROLE);
+                    promoted.push(userId);
+                } catch (err) {
+                    console.error('[session end] member grant failed:', userId, err.message);
+                }
+            }
+            if (atFiveHours.has(userId) && member.roles.cache.has(NEWCOMER_ROLE)) {
+                try {
+                    await member.roles.remove(NEWCOMER_ROLE);
+                    newcomerRemoved.push(userId);
+                } catch (err) {
+                    console.error('[session end] newcomer removal failed:', userId, err.message);
+                }
+            }
+        }
+    }
+
     // Close the ops channels now the op is over.
+    let opsClose = null;
     try {
-        await closeOpsChannels(guild);
+        opsClose = await closeOpsChannels(guild);
     } catch (err) {
         console.error('[session end] close ops channels failed:', err.message);
     }
+
+    // Report the lock and notice state so a failed lock is visible, not only logged.
+    // A null result means the close threw, so both read as failed.
+    const lockLine = !opsClose
+        ? 'failed (see bot console)'
+        : opsClose.already
+            ? 'already locked'
+            : opsClose.failed
+                ? `locked, failed edits: ${opsClose.failed} (see bot console)`
+                : `locked (${opsClose.channels})`;
+    const noticeLine = opsClose && opsClose.notice ? 'posted' : 'failed (see bot console)';
 
     // Mark op inactive and refresh the embed. The RD password stays visible when ops are
     // inactive, so reset it to default rather than leave the last session's on display.
@@ -401,9 +454,25 @@ async function handleEnd(interaction) {
             { name: 'Closed by',       value: `<@${interaction.user.id}>`,                 inline: true },
             { name: 'Nicknames reset', value: `${reset} reset, ${failed} failed`,          inline: true },
             { name: 'Hours',           value: sessionId ? 'Saved ✓' : 'No active session', inline: true },
+            { name: 'Ops lock',        value: `Channels: ${lockLine} | Notice: ${noticeLine}`, inline: false },
         )
         .setTimestamp()
         .setFooter({ text: 'GRDN Ops' });
+
+    if (promoted.length) {
+        logEmbed.addFields({
+            name: 'Member granted',
+            value: promoted.map(id => `<@${id}>`).join(', '),
+            inline: false,
+        });
+    }
+    if (newcomerRemoved.length) {
+        logEmbed.addFields({
+            name: 'Newcomer removed',
+            value: newcomerRemoved.map(id => `<@${id}>`).join(', '),
+            inline: false,
+        });
+    }
 
     sendLog(interaction.client, loggingConfig.logChannel, logEmbed);
 
@@ -414,7 +483,9 @@ async function handleEnd(interaction) {
         content:
             `✅ Reset complete.\n` +
             `• Nicknames reset: **${reset}** | Failed: **${failed}**\n` +
-            `• Ops session: **${sessionId ? 'closed: hours saved' : 'no active session'}**`,
+            `• Ops session: **${sessionId ? 'closed: hours saved' : 'no active session'}**\n` +
+            `• Ops channels: **${lockLine}**\n` +
+            `• Lock notice: **${noticeLine}**`,
         flags: 64,
     });
 }
