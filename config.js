@@ -33,6 +33,7 @@ module.exports = {
         '1503297126585860187', // DVMP Command
     ],
 
+    // Removed at End Op once the holder reaches five hours of op time.
     NEWCOMER_ROLE: '1474628430149718141',
 
     CREW_VC_CATEGORY_ID: '1474550973878767660', // category Crew VCs are created under
