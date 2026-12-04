@@ -19,10 +19,9 @@ const LOCK_NOTICE =
     '-# Valley Comms are offline while no operation is running.\n' +
     '-# The voice channels are hidden until the next op starts, to keep the channel list tidy.';
 
-// Permission keys gated per channel type. The ops voice channels are hidden and locked.
-// #ops-chat keeps view so the lock notice stays readable, locks sending and blocks new
-// threads, but leaves its existing per-op threads usable between ops. Ops Radio East keeps
-// view too, since Discord hides a scheduled event from members who can't see its channel.
+// Ops voice channels are hidden and locked. #ops-chat stays readable for the lock notice,
+// with sending and new threads locked but its existing per-op threads open. Ops Radio East
+// keeps view, since Discord hides an event whose channel the member can't see.
 function gatedKeys(channel) {
     if (channel.id === OPS_EVENT_VOICE_ID) return ['Connect', 'SendMessages'];
     return channel.type === ChannelType.GuildVoice
