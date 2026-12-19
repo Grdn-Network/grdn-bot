@@ -10,7 +10,7 @@ module.exports = {
     async execute(interaction) {
         if (!canStartSession(interaction.member)) {
             return interaction.reply({
-                content: '❌ Only admins and hosts can start an ops session.',
+                content: '❌ Only admins, hosts, and DVMP Command can start an ops session.',
                 flags: 64,
             });
         }

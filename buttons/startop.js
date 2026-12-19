@@ -3,14 +3,13 @@
 // ops session. Only the official session type exists.
 
 const { ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
-const { hasAnyRole } = require('../utils/permissions');
-const { ADMIN_ROLE, HOST_ROLE } = require('../config');
+const { canStartSession } = require('../commands/ops/session');
 
 module.exports = {
     customId: 'startop_btn',
 
     async execute(interaction) {
-        if (!hasAnyRole(interaction.member, [ADMIN_ROLE, HOST_ROLE])) {
+        if (!canStartSession(interaction.member)) {
             return interaction.reply({
                 content: '❌ You do not have permission to start an operation.',
                 flags: 64,
