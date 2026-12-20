@@ -1,6 +1,6 @@
 const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
 const { hasAnyRole } = require('../../utils/permissions');
-const { STAFF_COMMAND_PERMISSIONS, ADMIN_ROLE } = require('../../config');
+const { STAFF_COMMAND_PERMISSIONS, ADMIN_ROLE, DVMP_COMMAND_ROLE } = require('../../config');
 
 const LOGO = "https://raw.githubusercontent.com/Grdn-Network/grdn-bot/main/assets/logo.png";
 
@@ -24,9 +24,9 @@ module.exports = {
         .setDescription("Post the GRDN Ops rules using a webhook embed"),
 
     async execute(interaction) {
-        if (!hasAnyRole(interaction.member, [ADMIN_ROLE])) {
+        if (!hasAnyRole(interaction.member, [ADMIN_ROLE, DVMP_COMMAND_ROLE])) {
             return interaction.reply({
-                content: "Only admins can post the rules.",
+                content: "You do not have permission to post the rules.",
                 flags: 64,
             });
         }

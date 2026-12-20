@@ -1,6 +1,6 @@
 const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
 const { hasAnyRole } = require('../../utils/permissions');
-const { STAFF_COMMAND_PERMISSIONS, ADMIN_ROLE, SETUP_CHANNEL_ID } = require('../../config');
+const { STAFF_COMMAND_PERMISSIONS, ADMIN_ROLE, DVMP_COMMAND_ROLE, SETUP_CHANNEL_ID } = require('../../config');
 
 module.exports = {
     data: new SlashCommandBuilder()
@@ -9,9 +9,9 @@ module.exports = {
         .setDescription('Post the getting-started embed in #setup'),
 
     async execute(interaction) {
-        if (!hasAnyRole(interaction.member, [ADMIN_ROLE])) {
+        if (!hasAnyRole(interaction.member, [ADMIN_ROLE, DVMP_COMMAND_ROLE])) {
             return interaction.reply({
-                content: '❌ Only admins can post the setup embed.',
+                content: '❌ You do not have permission to post the setup embed.',
                 flags: 64,
             });
         }

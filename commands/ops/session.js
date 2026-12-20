@@ -86,10 +86,10 @@ module.exports = {
 
 // HANDLERS
 
-// Who can open an ops session. Hosts and admins only; Controller Qual (dispatch)
-// does not. All sessions are official.
+// Who can open an ops session: admins, hosts, and DVMP Command. Controller Qual
+// (dispatch) does not. All sessions are official.
 function canStartSession(member) {
-    return hasAnyRole(member, [ADMIN_ROLE, HOST_ROLE]);
+    return hasAnyRole(member, [ADMIN_ROLE, HOST_ROLE, DVMP_COMMAND_ROLE]);
 }
 
 
@@ -170,7 +170,7 @@ async function handleStart(interaction) {
 
     if (!canStartSession(interaction.member)) {
         return interaction.reply({
-            content: '❌ Only admins and hosts can start an ops session.',
+            content: '❌ Only admins, hosts, and DVMP Command can start an ops session.',
             flags: 64,
         });
     }
@@ -544,7 +544,7 @@ async function handleBoard(interaction) {
 
 async function handleEmbed(interaction) {
     if (!hasAnyRole(interaction.member, [ADMIN_ROLE, HOST_ROLE, DVMP_COMMAND_ROLE])) {
-        return interaction.reply({ content: '❌ Only admins and hosts can post the embed.', flags: 64 });
+        return interaction.reply({ content: '❌ Only admins, hosts, and DVMP Command can post the embed.', flags: 64 });
     }
 
     // Defer first: the existing-embed lookup and the channel post can run past Discord's
