@@ -5,10 +5,10 @@ const { buildDispatchEmbed, deriveDvConnectUrl } = require('../../utils/dispatch
 const { hasAnyRole } = require('../../utils/permissions');
 const { STAFF_COMMAND_PERMISSIONS, ADMIN_ROLE, HOST_ROLE, DVMP_COMMAND_ROLE, DISPATCH_CHANNEL_ID } = require('../../config');
 
-// Fields only admins may edit. Setup is admin-owned config; the rest
-// (server name/password, RD link/password) is operational and hosts need it
-// every session.
-const ADMIN_ONLY_FIELDS = ['setup_notes'];
+// Fields admins and DVMP Command may edit, hosts may not. Setup is standing config they
+// own; the rest (server name/password, RD link/password) is operational and hosts need
+// it every session.
+const ADMIN_COMMAND_FIELDS = ['setup_notes'];
 
 // Whitelist: maps choice value → DB column name and display label.
 // Column names are hardcoded here, never interpolated from user input.
@@ -48,7 +48,7 @@ module.exports = {
 
     async execute(interaction) {
         if (!hasAnyRole(interaction.member, [ADMIN_ROLE, HOST_ROLE, DVMP_COMMAND_ROLE])) {
-            return interaction.reply({ content: '❌ Only admins and hosts can edit the embed.', flags: 64 });
+            return interaction.reply({ content: '❌ Only admins, hosts, and DVMP Command can edit the embed.', flags: 64 });
         }
 
         const fieldKey = interaction.options.getString('field');
@@ -57,9 +57,9 @@ module.exports = {
         const fieldDef = FIELD_MAP[fieldKey];
         if (!fieldDef) return interaction.reply({ content: '❌ Invalid field.', flags: 64 });
 
-        if (ADMIN_ONLY_FIELDS.includes(fieldKey) && !hasAnyRole(interaction.member, [ADMIN_ROLE])) {
+        if (ADMIN_COMMAND_FIELDS.includes(fieldKey) && !hasAnyRole(interaction.member, [ADMIN_ROLE, DVMP_COMMAND_ROLE])) {
             return interaction.reply({
-                content: `❌ Only admins can edit **${fieldDef.label}**. The other embed fields are open to hosts.`,
+                content: `❌ Only admins and DVMP Command can edit **${fieldDef.label}**. The other embed fields are open to hosts.`,
                 flags: 64
             });
         }

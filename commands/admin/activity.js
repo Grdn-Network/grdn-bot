@@ -1,10 +1,10 @@
 // commands/admin/activity.js
 // Reads the central activity log: who ran what, and with which arguments.
-// Admin only, and always ephemeral, so the log stays private.
+// Admin and DVMP Command only, and always ephemeral, so the log stays private.
 
 const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
 const { hasAnyRole } = require('../../utils/permissions');
-const { STAFF_COMMAND_PERMISSIONS, ADMIN_ROLE } = require('../../config');
+const { STAFF_COMMAND_PERMISSIONS, ADMIN_ROLE, DVMP_COMMAND_ROLE } = require('../../config');
 const activityLog = require('../../utils/activityLog');
 
 const DESCRIPTION_LIMIT = 4096;
@@ -30,9 +30,9 @@ module.exports = {
         ),
 
     async execute(interaction) {
-        if (!hasAnyRole(interaction.member, [ADMIN_ROLE])) {
+        if (!hasAnyRole(interaction.member, [ADMIN_ROLE, DVMP_COMMAND_ROLE])) {
             return interaction.reply({
-                content: '❌ Only admins can use this command.',
+                content: '❌ You do not have permission to use this command.',
                 flags: 64
             });
         }
